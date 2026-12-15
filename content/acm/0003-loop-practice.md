@@ -2,7 +2,7 @@
 title: "ACM 循环语句练习"
 author: ["Donald Lo"]
 date: 2026-03-03
-lastmod: 2026-12-15T19:11:40+08:00
+lastmod: 2026-12-15T19:43:47+08:00
 tags: ["ACM", "loop", "C++"]
 draft: false
 ---
@@ -77,29 +77,9 @@ C 的 `for` 相比 Fortran 最大的解放是： **循环变量不再限于计�
 
 三者的差别只在「什么时候判断条件」。
 
-```mermaid
-flowchart TD
-    subgraph FOR ["for (init; cond; iter)"]
-        direction TB
-        F1["init 初始化"] --> F2{"cond 成立？"}
-        F2 -->|"否"| FX["退出循环"]
-        F2 -->|"是"| F3["执行循环体"]
-        F3 --> F4["执行 iter"] --> F2
-    end
-    subgraph WHILE ["while (cond)"]
-        direction TB
-        W1{"cond 成立？"} -->|"否"| WX["退出循环"]
-        W1 -->|"是"| W2["执行循环体"] --> W1
-    end
-    subgraph DOWHILE ["do { body } while (cond)"]
-        direction TB
-        D1["执行循环体"] --> D2{"cond 成立？"}
-        D2 -->|"是"| D1
-        D2 -->|"否"| DX["退出循环"]
-    end
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_loop-three-forms.png" caption="<span class=\"figure-number\">Figure 1: </span>for、while、do-while 三种循环结构的执行流程" width="90%" >}}
 
-把三张图叠在一起看，结论很干净：
+三种结构对比着看，结论很干净：
 
 | 结构           | 判断时机 | 最少执行次数 | 典型场景       |
 |--------------|------|--------|------------|
@@ -184,14 +164,7 @@ while (i < 10) {
 
 ### 语义一张图 {#语义一张图}
 
-```mermaid
-flowchart LR
-    START(["进入本轮循环"]) --> CHECK{"continue 出现在本轮的哪个位置？"}
-    CHECK -->|"continue 之前"| SKIP["continue 之后的语句全部跳过<br/>直接开始下一轮"]
-    CHECK -->|"break 的位置"| OUT["整个循环立即结束<br/>继续执行循环之后的代码"]
-    SKIP --> NEXT["下一轮：先推进，再判断"]
-    OUT --> AFTER["循环后续语句"]
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_break-continue.png" caption="<span class=\"figure-number\">Figure 2: </span>break 与 continue 在循环中的行为对比" width="90%" >}}
 
 两条最该记住的规则：
 
@@ -281,21 +254,7 @@ int main() {
 
 外层跑 `a` 次，内层跑 `b` 次，内层体总共执行 `a × b` 次——这就是复杂度分析的乘法法则，也是嵌套循环唯一需要记住的算式。
 
-```mermaid
-sequenceDiagram
-    participant O as 外层循环 i
-    participant I as 内层循环 j
-    Note over O: i = 0
-    O->>I: 进入本轮
-    I-->>I: j 完整跑一遍（b 次）
-    I-->>O: 内层结束
-    Note over O: i = 1
-    O->>I: 进入本轮
-    I-->>I: j 完整跑一遍（b 次）
-    I-->>O: 内层结束
-    Note over O: ... 重复 a 轮
-    Note over O,I: 内层体总计执行 a × b 次
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_nested-loop.png" caption="<span class=\"figure-number\">Figure 3: </span>嵌套循环：内层体总计执行 a × b 次" width="90%" >}}
 
 嵌套循环有几条规则：内外循环变量不能同名；内层要执行的语句必须用 `{}` 括起来；不属于内循环的语句要放在内循环体之外、外层循环体之内；「与循环有关的变量赋初值的位置」是多重循环最值得注意的地方。
 
@@ -402,35 +361,14 @@ bool isPrime(int n) {
 
 代码里写 `i*i<=n` 而不是 `i<=sqrt(n)` ：前者是整数运算，无浮点误差； `n` 大时注意 `i*i` 溢出（可用 `i<=sqrt(n)` 或 64 位中间量）。若还嫌慢，可进一步用 6k±1 优化（只枚举 `6k+1` 和 `6k+5` ，砍掉 2/3 的枚举量），极大数则用 Miller-Rabin 素性测试。
 
-```mermaid
-flowchart TD
-    S1["输入 n"] --> Q1{"n <= 1？"}
-    Q1 -->|"是"| R1["返回 false"]
-    Q1 -->|"否"| L1["i = 2"]
-    L1 --> Q2{"i * i <= n？"}
-    Q2 -->|"否"| R2["返回 true：没有因子"]
-    Q2 -->|"是"| Q3{"n % i == 0？"}
-    Q3 -->|"是"| R3["返回 false：找到因子"]
-    Q3 -->|"否"| STEP["i = i + 1"] --> Q2
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_prime-check.png" caption="<span class=\"figure-number\">Figure 4: </span>O(√n) 素数判断的执行流程" width="90%" >}}
 
 
 ### 例 5：埃氏筛——用循环标记代替反复判断 {#例-5-埃氏筛-用循环标记代替反复判断}
 
 要输出 1..n 的所有素数，逐个判断是 O(n√n)；埃拉托斯特尼筛法是 O(n log n)，欧拉筛是 O(n)。
 
-```mermaid
-flowchart TD
-    A["初始化：全部标记为素数"] --> B["p[1] = false"]
-    B --> C["i 从 2 到 n"]
-    C --> D{"p[i] 仍是素数？"}
-    D -->|"否"| C
-    D -->|"是"| E["j 从 i*i 开始，每次加 i"]
-    E --> F["p[j] = false：标记为合数"]
-    F --> G{"j + i <= n？"} -->|"是"| F
-    G -->|"否"| C
-    C --> H["输出所有仍为素数的下标"]
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_prime-sieve.png" caption="<span class=\"figure-number\">Figure 5: </span>埃拉托斯特尼筛法的工作流程" width="90%" >}}
 
 内层循环从 `i*i` 而不是 `2*i` 起跳，因为小于 `i*i` 的合数早已被更小的素数筛掉——这是筛法最经典的优化。若嫌 O(n log n) 仍不够，欧拉筛保证每个合数只被最小素因子筛一次，可把复杂度压到 O(n)。
 
@@ -453,14 +391,7 @@ int gcd(int a, int b) {
 
 这个循环同时示范了「循环不变式」的写法： `gcd(a, b)` 在整个循环过程中保持不变，退出时 `b = 0` 于是 `gcd(a, 0) = a` 即答案。证明循环正确就两步：不变式每轮保持、退出时不变式给出结论。
 
-```mermaid
-flowchart TD
-    G1["输入 a, b"] --> G2{"b != 0？"}
-    G2 -->|"否"| G3["返回 a"]
-    G2 -->|"是"| G4["r = a % b<br/>不变式：gcd(a,b) 保持恒定"]
-    G4 --> G5["a = b; b = r<br/>b 严格变小，必然终止"]
-    G5 --> G2
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_gcd-invariant.png" caption="<span class=\"figure-number\">Figure 6: </span>欧几里得算法与循环不变式" width="90%" >}}
 
 
 ### 例 7：水仙花数 {#例-7-水仙花数}
@@ -515,16 +446,7 @@ while (scanf("%d %d", &a, &b) != EOF)   // consume pairs until input ends
 
 复杂度分析的全部秘密： **数清每行代码被执行多少次** 。加法法则——顺序执行的代码取最大量级；乘法法则——嵌套循环取次数乘积。常见量级从低到高有 O(1)、O(log n)、O(n)、O(n log n)、O(n²)、O(2ⁿ)、O(n!)。
 
-```mermaid
-flowchart LR
-    T0["无循环、无递归<br/>O(1)"]
-    T1["单层循环 n 次<br/>O(n)"]
-    T2["循环里变量翻倍<br/>O(log n)"]
-    T3["n 次循环套 log n 内层<br/>O(n log n)"]
-    T4["两层循环 n × n<br/>O(n^2)"]
-    T5["三层循环 n × n × n<br/>O(n^3)"]
-    T0 --> T1 --> T2 --> T3 --> T4 --> T5
-```
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_complexity-ladder.png" caption="<span class=\"figure-number\">Figure 7: </span>常见复杂度阶梯（从 O(1) 到 O(n³)）" width="90%" >}}
 
 几个判断要点：
 
