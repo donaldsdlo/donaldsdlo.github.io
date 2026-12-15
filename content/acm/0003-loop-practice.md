@@ -2,7 +2,7 @@
 title: "ACM 循环语句练习"
 author: ["Donald Lo"]
 date: 2026-03-03
-lastmod: 2026-12-15T19:43:47+08:00
+lastmod: 2026-12-15T20:49:55+08:00
 tags: ["ACM", "loop", "C++"]
 draft: false
 ---
@@ -39,6 +39,13 @@ draft: false
     - [例 7：水仙花数](#例-7-水仙花数)
     - [例 8：穷举法——鸡兔同笼与枚举三原则](#例-8-穷举法-鸡兔同笼与枚举三原则)
     - [例 9：多组数据读到 EOF](#例-9-多组数据读到-eof)
+    - [例 10：冒泡排序——循环嵌套的教科书](#例-10-冒泡排序-循环嵌套的教科书)
+    - [例 11：选择排序——每轮只换一次](#例-11-选择排序-每轮只换一次)
+    - [例 12：插入排序——近乎有序时最快](#例-12-插入排序-近乎有序时最快)
+    - [例 13：计数排序——不比较的 O(n)](#例-13-计数排序-不比较的-o--n)
+    - [例 14：不用递归的快速排序——partition 是纯循环](#例-14-不用递归的快速排序-partition-是纯循环)
+    - [排序算法选型表](#排序算法选型表)
+    - [例 15：二分查找——只循环，不递归](#例-15-二分查找-只循环-不递归)
 - [第七部分：循环即复杂度](#第七部分-循环即复杂度)
     - [循环次数就是复杂度](#循环次数就是复杂度)
     - [量级直觉：为什么三层循环很危险](#量级直觉-为什么三层循环很危险)
@@ -439,6 +446,342 @@ while (scanf("%d %d", &a, &b) != EOF)   // consume pairs until input ends
 本地测试时用文件重定向： `./a.out < input.txt` 。注意 `scanf` 返回的是成功读入的项目数，!= EOF= 才是正确的循环条件；写成 `while (~scanf(...))` 是等价简写（ `~EOF !` 0=）。
 
 
+### 例 10：冒泡排序——循环嵌套的教科书 {#例-10-冒泡排序-循环嵌套的教科书}
+
+最朴素的排序，两重循环，没有任何技巧，正好用来练习「循环怎么写」：
+
+```cpp
+void bubbleSort(int a[], int n) {
+    for (int i = 0; i < n - 1; ++i)            // at most n-1 rounds
+        for (int j = 0; j < n - 1 - i; ++j)    // the tail is already in place
+            if (a[j] > a[j + 1]) {             // strictly greater: keeps stability
+                int t = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = t;
+            }
+}
+```
+
+外层每跑一轮，当前最大值就被交换「浮」到右端；内层边界随 `-i` 收缩。两层循环，比较次数 `n(n-1)/2` ，复杂度 O(n²) ；只交换相邻元素，因此 **稳定** 。
+
+改进一： **加 flag，已有序就提前退出** 。最好的情况（输入已排好）复杂度降到 O(n) ——这正是第三部分 break 的经典用法：
+
+```cpp
+void bubbleSortFlag(int a[], int n) {
+    for (int i = 0; i < n - 1; ++i) {
+        bool swapped = false;                  // reset every round
+        for (int j = 0; j < n - 1 - i; ++j)
+            if (a[j] > a[j + 1]) {
+                int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t;
+                swapped = true;
+            }
+        if (!swapped) break;                   // no swap means already sorted
+    }
+}
+```
+
+改进二： **记录最后交换位置，收缩下一轮边界** 。内层扫描时记住最后一次发生交换的下标 `last` ，则 `last` 之后的元素全部就位，下一轮只需扫到 `last` 。外层从「数 `n-1` 轮」改成「边界收缩到 0」，只剩一重循环，部分有序的数据收益明显：
+
+```cpp
+void bubbleSortShrink(int a[], int n) {
+    int end = n - 1;                           // unsorted region is [0, end]
+    while (end > 0) {
+        int last = 0;
+        for (int j = 0; j < end; ++j)
+            if (a[j] > a[j + 1]) {
+                int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t;
+                last = j;                      // remember where the last swap was
+            }
+        end = last;                            // everything after last is ordered
+    }
+}
+```
+
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_20-37-19_bubble-shrink.png" caption="<span class=\"figure-number\">Figure 7: </span>冒泡排序改进版：用最后交换位置收缩边界，外层从计数改为 while" width="90%" >}}
+
+
+### 例 11：选择排序——每轮只换一次 {#例-11-选择排序-每轮只换一次}
+
+每轮只做 **一次** 交换，是它和冒泡的本质区别：
+
+```cpp
+void selectionSort(int a[], int n) {
+    for (int i = 0; i < n - 1; ++i) {
+        int min = i;                           // assume a[i] is the smallest
+        for (int j = i + 1; j < n; ++j)
+            if (a[j] < a[min]) min = j;
+        if (min != i) {                        // skip when already in place
+            int t = a[i]; a[i] = a[min]; a[min] = t;
+        }
+    }
+}
+```
+
+比较次数仍是 O(n²) ，但交换最多 `n-1` 次：当元素是「移动代价很高的大记录」（结构体、字符串）时，写操作少就是优势。代价是 **不稳定** ——远距离交换会打乱相等元素的相对次序。
+
+改进： **双向选择，一趟同时找最小和最大** ，未排序区间 `[lo, hi]` 每轮从两端各归位一个元素，循环轮数减半：
+
+```cpp
+void selectionSortTwoWay(int a[], int n) {
+    int lo = 0, hi = n - 1;
+    while (lo < hi) {
+        int min = lo, max = hi;
+        for (int j = lo; j <= hi; ++j) {
+            if (a[j] < a[min]) min = j;
+            if (a[j] > a[max]) max = j;
+        }
+        int t = a[min]; a[min] = a[lo]; a[lo] = t;
+        if (max == lo) max = min;              // the max WAS a[lo], now moved
+        t = a[max]; a[max] = a[hi]; a[hi] = t;
+        ++lo; --hi;
+    }
+}
+```
+
+注意 `max =` lo= 的修正：最大值恰好在 `lo` 时，先前的交换已把它挪到 `min` 的新位置，不修正就会把错误元素换到右端——这是双向选择排序最经典的坑。
+
+进阶： **堆排序——选择排序的树形化** 。不用 O(n) 时间找极值，而是维护一个大根堆，每次取堆顶。「筛选」用循环完成，全程无递归：
+
+```cpp
+void siftDown(int a[], int i, int n) {
+    while (true) {                             // descend one path, not a loop over all
+        int l = 2 * i + 1, r = l + 1, big = i;
+        if (l < n && a[l] > a[big]) big = l;
+        if (r < n && a[r] > a[big]) big = r;
+        if (big == i) break;                   // heap property restored
+        int t = a[i]; a[i] = a[big]; a[big] = t;
+        i = big;
+    }
+}
+
+void heapSort(int a[], int n) {
+    for (int i = n / 2 - 1; i >= 0; --i)       // build heap bottom-up
+        siftDown(a, i, n);
+    for (int end = n - 1; end > 0; --end) {    // extract max repeatedly
+        int t = a[0]; a[0] = a[end]; a[end] = t;
+        siftDown(a, 0, end);
+    }
+}
+```
+
+建堆 O(n) 、每次取出 O(log n) ，总计 O(n log n) 且 **原地** ——对内存敏感的场合比需要辅助数组的归并排序友好。
+
+
+### 例 12：插入排序——近乎有序时最快 {#例-12-插入排序-近乎有序时最快}
+
+像理扑克牌：把每张新牌插入左边已经排好的部分。内层是 **while** 循环而不是 `for` ，因为不知道要往左挪多少格：
+
+```cpp
+void insertionSort(int a[], int n) {
+    for (int i = 1; i < n; ++i) {
+        int key = a[i], j = i - 1;
+        while (j >= 0 && a[j] > key) {          // shift greater ones right
+            a[j + 1] = a[j];
+            --j;
+        }
+        a[j + 1] = key;                        // drop the card here
+    }
+}
+```
+
+已有序时只比较、不移动，最好 O(n) ；完全逆序时是 O(n²) 。 **稳定** ，且对「近乎有序」的数据极快——这也是 `std::sort` 在小区间（通常 `n <` 16= ）切换到插入排序的原因。
+
+改进一： **二分插入排序** 。先用二分（还记得第八部分的左闭右开区间吗）定位插入点，比较次数降到 O(n log n) ；但元素的 **移动** 仍是 O(n²) ，所以总复杂度不变，赢在比较代价高的场景：
+
+```cpp
+void binaryInsertionSort(int a[], int n) {
+    for (int i = 1; i < n; ++i) {
+        int key = a[i];
+        int lo = 0, hi = i;                    // first position >= key
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (a[mid] < key) lo = mid + 1;    // invariant: a[lo..hi) unplaced
+            else hi = mid;
+        }
+        for (int j = i; j > lo; --j) a[j] = a[j - 1];  // shift right
+        a[lo] = key;
+    }
+}
+```
+
+改进二： **希尔排序——插入排序加大跨步** 。当 `i` 远离位置（逆序数据）时，插入排序每次只挪一格是万恶之源；按增量 `gap` 先粗排、再逐步收窄，远距离元素一步到位：
+
+```cpp
+void shellSort(int a[], int n) {
+    for (int gap = n / 2; gap > 0; gap /= 2)    // simple gap sequence
+        for (int i = gap; i < n; ++i) {
+            int key = a[i], j = i - gap;
+            while (j >= 0 && a[j] > key) {      // gapped insertion sort
+                a[j + gap] = a[j];
+                j -= gap;
+            }
+            a[j + gap] = key;
+        }
+}
+```
+
+复杂度取决于增量序列： `n/2, n/4, ..., 1` 约 O(n^1.5) ，换更好的序列（如 Sedgewick）可接近 O(n log n) 。注意插入排序是稳定的，希尔排序 **不是** ——大步交换会跳过相等元素。
+
+
+### 例 13：计数排序——不比较的 O(n) {#例-13-计数排序-不比较的-o--n}
+
+前面所有算法都在「比较」上做文章；当键是 **小范围整数** 时，可以直接数个数：
+
+```cpp
+void countingSort(int a[], int n, int maxVal) {
+    int cnt[MAXV + 1] = {0};
+    for (int i = 0; i < n; ++i) cnt[a[i]]++;               // 1. count
+    for (int v = 1; v <= maxVal; ++v) cnt[v] += cnt[v - 1]; // 2. prefix sum
+    int tmp[N];
+    for (int i = n - 1; i >= 0; --i)                       // 3. scan backward
+        tmp[--cnt[a[i]]] = a[i];
+    for (int i = 0; i < n; ++i) a[i] = tmp[i];             // 4. copy back
+}
+```
+
+三个单层循环，复杂度 O(n + k) （k 为值域）。倒数第二步 **倒序** 扫描配合递减计数，让相等元素保持原相对次序，因此 **稳定** 。代价是吃内存（值域大时不可用）且只适用于整数键——这正是桶排序思想的线性版本。
+
+
+### 例 14：不用递归的快速排序——partition 是纯循环 {#例-14-不用递归的快速排序-partition-是纯循环}
+
+快速排序常写成递归，但「partition 一趟划分」本身就是标准的循环；把递归改成显式栈（第三部分跳出多层循环的同一思路），全程可以只用循环：
+
+```cpp
+int partition(int a[], int lo, int hi) {   // Lomuto scheme, pivot = a[hi]
+    int pivot = a[hi], i = lo;
+    for (int j = lo; j < hi; ++j)           // single loop over the range
+        if (a[j] < pivot) {
+            int t = a[i]; a[i] = a[j]; a[j] = t;
+            ++i;
+        }
+    int t = a[i]; a[i] = a[hi]; a[hi] = t;  // park the pivot
+    return i;
+}
+
+void quickSortIterative(int a[], int n) {
+    int stack[N], top = -1;                 // explicit stack replaces recursion
+    stack[++top] = 0; stack[++top] = n - 1;
+    while (top >= 0) {
+        int hi = stack[top--], lo = stack[top--];
+        if (lo < hi) {
+            int p = partition(a, lo, hi);
+            stack[++top] = lo;  stack[++top] = p - 1;  // left subrange
+            stack[++top] = p + 1; stack[++top] = hi;   // right subrange
+        }
+    }
+}
+```
+
+平均 O(n log n) ；最坏 O(n²) ——退化场景是 pivot 恰好是极值（对已有序输入，固定取 `a[hi]` 就中招）。缓解：三数取中或随机化 pivot。这也是 `std::sort` 的底座（内省排序：快排为主、递归过深换堆排、小区间换插入排序）。
+
+
+### 排序算法选型表 {#排序算法选型表}
+
+| 算法    | 最好       | 平均       | 最坏       | 稳定 | 原地 | 循环骨架               |
+|-------|----------|----------|----------|----|----|--------------------|
+| 冒泡+flag | O(n)       | O(n²)      | O(n²)      | 是 | 是 | 双重循环 + break       |
+| 选择（双向） | O(n²)      | O(n²)      | O(n²)      | 否 | 是 | while 收缩 + 扫描      |
+| 插入    | O(n)       | O(n²)      | O(n²)      | 是 | 是 | for + while 左移       |
+| 希尔    | O(n log n) | O(n^1.5)   | O(n²)      | 否 | 是 | gap 双循环 + while     |
+| 堆排    | O(n log n) | O(n log n) | O(n log n) | 否 | 是 | 循环 sift-down         |
+| 计数    | O(n+k)     | O(n+k)     | O(n+k)     | 是 | 否 | 三个单层循环           |
+| 快排（栈版） | O(n log n) | O(n log n) | O(n²)      | 否 | 是 | partition 循环 + 栈 while |
+
+实战结论：ACM 手写 `std::sort` 即可，但要知道 **n ≤ 5000 才敢用 O(n²)\*，要知道 \*近乎有序** 数据插入排序可能反超 `std::sort` ，要知道 **值域小** 时计数排序就是 O(n) ——这些都是循环次数直接换算出来的结论。
+
+
+### 例 15：二分查找——只循环，不递归 {#例-15-二分查找-只循环-不递归}
+
+排序把无序变有序，查找则反过来吃有序的红利：线性扫描是 O(n) ，二分把区间每次砍半，O(log n) 。难点不在循环本身，而在守住两件东西： **区间怎么定义、mid 怎么排除** 。
+
+先写最常见的 **左闭右闭** 版，返回命中下标（不存在时返回 -1 ）：
+
+```cpp
+int bsearchClosed(int a[], int n, int x) {
+    int lo = 0, hi = n - 1;          // closed interval [lo, hi]
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (a[mid] == x) return mid;
+        if (a[mid] < x) lo = mid + 1;  // rule: the tested mid leaves the range
+        else hi = mid - 1;
+    }
+    return -1;
+}
+```
+
+每轮要么命中返回，要么把 `mid` 排除后继续：区间严格变小，必然终止（又见面「严格递减且有下界就不会死」）。恰好 `log₂n` 轮—— `n` 取 10⁶ 也只要 20 轮，这就是对数的力量。
+
+再写和第八部分左闭右开约定一致的 **插入点** 版，它对应标准库的 `lower_bound` （第一个「大于等于 x 」的元素下标）：
+
+```cpp
+int lowerBound(int a[], int n, int x) {   // first index with a[i] >= x
+    int lo = 0, hi = n;                   // half-open interval: [lo, hi)
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;     // same as (lo+hi)/2, no overflow
+        if (a[mid] < x) lo = mid + 1;     // mid is out, skip past it
+        else hi = mid;                    // mid may be the answer, keep it
+    }
+    return lo;                            // equals the insertion point
+}
+```
+
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_20-45-56_binary-lower-bound.png" caption="<span class=\"figure-number\">Figure 8: </span>左闭右开区间的二分：每轮 mid 要么被排除，要么成为新的右边界" width="90%" >}}
+
+两版的差别只在 **区间约定的配套** ：右闭区间排除 mid 用 `mid - 1` 或 `mid + 1` ；左闭右开区间的右侧本来就开，只能 `lo = mid + 1` / `hi = mid` （ `hi` 绝不能再减一，否则会把可能答案挡在区间外）。把两种约定的配套写混，轻则漏解，重则死循环——这正是第八部分差一错误的重灾区。把判定里的 `a[mid] < x` 改为 `a[mid] <` x= ，就得到 `upper_bound` （第一个大于 x 的位置），标准库两个函数不过是这两行的不同填法。
+
+ACM 里真正的杀器是 **二分答案** ：当「可行性随候选值单调」时，不在数组上二分，而在答案值域上二分判定。循环骨架原封不动，只把判定从 `a[mid]` 换成一次可行检验：
+
+```cpp
+// Minimize the maximum segment length: split the sequence into
+// at most k consecutive segments, minimize the largest segment sum.
+bool feasible(long long limit) {
+    int parts = 1;
+    long long cur = 0;
+    for (int i = 0; i < n; ++i) {
+        if (w[i] > limit) return false;    // a single item exceeds the limit
+        if (cur + w[i] > limit) { ++parts; cur = 0; }  // start a new segment
+        cur += w[i];
+    }
+    return parts <= k;
+}
+
+long long lo = max(w), hi = total;          // search over the answer range
+while (lo < hi) {
+    long long mid = lo + (hi - lo) / 2;
+    if (feasible(mid)) hi = mid;            // feasible: try even smaller
+    else lo = mid + 1;                      // infeasible: raise the floor
+}
+// lo is the minimum feasible limit
+```
+
+总代价 O(log V × O(feasible))——判定里的单层循环呼应第七部分：内层线性、外层对数。经典题型「最大最小间距」（ Aggressive cows 型： `m` 头牛进畜栏，最大化任意两头牛的最小间距）就是它：feasible(d) 按「从小到大贪心试放，间距小于 `d` 的位置跳过」统计能否放下 `m` 头，再对 `d` 二分。二分答案的本质是 **不枚举答案、只判定答案** 。
+
+最后一类变体连显式比较都没有——利用局部单调性直接收缩，例如山脉数组找峰值：
+
+```cpp
+int peakIndex(int a[], int n) {              // strictly up then strictly down
+    int lo = 0, hi = n - 1;
+    while (lo < hi) {
+        int mid = (lo + hi) / 2;
+        if (a[mid] > a[mid + 1]) hi = mid;    // peak is at mid or to its left
+        else lo = mid + 1;
+    }
+    return lo;
+}
+```
+
+没有 == 判定、没有递归，一重循环、每轮区间必缩，这就是把「二分」还原成它本来的样子： **循环 + 单调性** 。
+
+二分查找变体小结：
+
+| 变体 | 区间约定 | 判定                             | 循环退出时得到 |
+|----|------|--------------------------------|---------|
+| 查找下标 | 左闭右闭 | `a[mid]` 与 x 三比较             | 命中或 -1   |
+| 插入点 | 左闭右开 | `a[mid] < x ? lo=mid+1 : hi=mid` | 第一个 ≥ x 的下标 |
+| 二分答案 | 答案值域 | `feasible(mid)` 单调判定         | 最小可行/最大可行 |
+| 峰值 | 左闭右闭 | `a[mid] > a[mid+1]`              | 峰顶下标    |
+
+
 ## 第七部分：循环即复杂度 {#第七部分-循环即复杂度}
 
 
@@ -446,7 +789,7 @@ while (scanf("%d %d", &a, &b) != EOF)   // consume pairs until input ends
 
 复杂度分析的全部秘密： **数清每行代码被执行多少次** 。加法法则——顺序执行的代码取最大量级；乘法法则——嵌套循环取次数乘积。常见量级从低到高有 O(1)、O(log n)、O(n)、O(n log n)、O(n²)、O(2ⁿ)、O(n!)。
 
-{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_complexity-ladder.png" caption="<span class=\"figure-number\">Figure 7: </span>常见复杂度阶梯（从 O(1) 到 O(n³)）" width="90%" >}}
+{{< figure src="/images/acm/0003-loop-practice/2026-12-15_19-29-02_complexity-ladder.png" caption="<span class=\"figure-number\">Figure 9: </span>常见复杂度阶梯（从 O(1) 到 O(n³)）" width="90%" >}}
 
 几个判断要点：
 
@@ -522,5 +865,9 @@ C++ 的 STL 迭代器区间 `[begin, end)` 遵循同一约定： `end` 指向最
 10. 判断回文字符串（双指针 `while` 循环）
 11. 用埃氏筛求 n=10⁶ 以内素数个数
 12. 枚举 1..100 的所有勾股数（两层循环 + 剪枝）
+13. 手写冒泡、选择、插入排序，并各自的其中一个改进版本写出来
+14. 用计数排序给 10⁶ 个 0..999 的整数排序，再和 O(n²) 版本对比耗时
+15. 分别用左闭右闭和左闭右开写二分查找，在 n=1、n=2、目标在两端时验证正确性
+16. 用二分答案解决「最大最小间距」题，并写清楚 feasible 为什么单调
 
 > 循环是算法的体力，边界是算法的精度，复杂度是算法的账本。三者都兑现之后，才有资格谈「聪明」。
