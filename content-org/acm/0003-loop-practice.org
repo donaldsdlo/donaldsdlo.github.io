@@ -1,819 +1,554 @@
 #+TITLE: ACM 循环语句练习
-#+HUGO_TAGS: ACM loop
-#+CATEGORIES: ACM loop
+#+HUGO_TAGS: ACM loop C++
+#+CATEGORIES: C++
 #+DATE: 2026-03-03
 #+AUTHOR: Donald Lo
 #+HUGO_SECTION: acm
 #+HUGO_BASE_DIR: ../../
-#+OPTIONS: line-break:t
+#+OPTIONS: line-break:t toc:t
 #+HUGO_AUTO_SET_LASTMOD: t
-#+DRAFT: true
+#+DRAFT: false
 #+HUGO_DRAFT: false
 #+hugo_front_matter_format: yaml
-#+STARTUP: latexpreview
-#+STARTUP: inlineimages
 
-* 输出一个 99 乘法表
-:PROPERTIES:
-:ID:       d1967d79-1632-4312-9968-a20647ca673d
-:END:
+* 写在前面
 
-#+ATTR_ORG: :width 800
-#+ATTR_HTML: :width 90%
-#+ATTR_LATEX: :width 0.8\textwidth
-[[file:../../static/content-org/acm/0003-loop-practice.org/2026-03-03_21-42-04_screenshot.png]]
+打开任何一场 ACM 比赛的代码，你会看到一个朴素的事实： *绝大多数计算量都发生在循环里* 。排序要遍历，图要遍历，DP 要按阶段推，数论要枚举因子——循环是算法题目里真正干活的那只手。新手和高手的差距，往小了说往往差在「循环写得多不多、写得对不对、写得省不省」。
 
-*注意：* 输出的时候不用输出格线
+这篇文章按「语义 → 控制 → 陷阱 → 套路 → 复杂度」的顺序，把 C++ 循环该掌握的东西完整过一遍，并在每一节引用知乎上的高质量讨论作为延伸阅读（完整清单见文末「参考资料」）。
 
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
+阅读时建议把每个例题都自己敲一遍：循环是肌肉记忆型知识，看懂 ≠ 会写。
+
+* 第一部分：三种循环与它们的来历
+
+C++ 里有三种循环： =for= 、 =while= 、 =do-while= 。它们功能上高度重叠，绝大多数场合可以互相改写，但这个「重叠」本身就是历史演化的结果，也决定了它们各自最自然的适用场景。
+
+** 从 =goto= 到 =for= ：一段简史
+
+1950 年代的 Fortran 用 =do i := 1, 1, 10= 做计数循环，ALGOL 60 把它改成可读性更好的 =for i := 1 step 1 until 10 do=；同一时期的 ALGOL 又引入了 =while= （前测试）和 =repeat ... until= （后测试）。这三种结构在此后几十年的语言里反复重组，最后在 1972 年的 C 语言里定型为我们熟悉的 =for (init; cond; iter)= 、 =while= 、 =do ... while= 。
+
+C 的 =for= 相比 Fortran 最大的解放是： *循环变量不再限于计数* ，三个表达式可以写任意内容，于是 =for= 从「计数循环专用」变成了通用循环容器（知乎回答《为什么 C/C++ 要设计三种功能相似的循环？》对这段演进有很完整的梳理，见参考资料 #2）。
+
+** 执行流程：先测试与后测试
+
+三者的差别只在「什么时候判断条件」。
+
+#+begin_src mermaid :exports code
+flowchart TD
+    subgraph FOR ["for (init; cond; iter)"]
+        direction TB
+        F1["init 初始化"] --> F2{"cond 成立？"}
+        F2 -->|"否"| FX["退出循环"]
+        F2 -->|"是"| F3["执行循环体"]
+        F3 --> F4["执行 iter"] --> F2
+    end
+    subgraph WHILE ["while (cond)"]
+        direction TB
+        W1{"cond 成立？"} -->|"否"| WX["退出循环"]
+        W1 -->|"是"| W2["执行循环体"] --> W1
+    end
+    subgraph DOWHILE ["do { body } while (cond)"]
+        direction TB
+        D1["执行循环体"] --> D2{"cond 成立？"}
+        D2 -->|"是"| D1
+        D2 -->|"否"| DX["退出循环"]
+    end
+#+end_src
+
+把三张图叠在一起看，结论很干净：
+
+| 结构 | 判断时机 | 最少执行次数 | 典型场景 |
+|---|---|---|---|
+| =for= | 先判断 | 0 次 | 次数已知或可用表达式推进 |
+| =while= | 先判断 | 0 次 | 只知道停止条件 |
+| =do ... while= | 后判断 | 1 次 | 必须先做一次才知道要不要继续 |
+
+知乎上《for、while、do...while 有什么区别？》这个问题下，Milo Yip（《游戏引擎架构》作者）的回答给出了最形式化的一条： =for= 的 INIT 和 ITER 都省略时就等于 =while= ，若 COND 也省略就是 =while (1)= ；而 =do-while= 保证循环体至少跑一次（见参考资料 #1）。
+
+** 三种循环怎么选
+
+工程上的经验法则：
+
+1. *次数已知* ：用 =for= 。数组下标遍历、固定层数的枚举、读入 n 个数，都是 =for (int i = 0; i < n; ++i)= 。
+2. *次数未知、只有一个停止条件* ：用 =while= 。 =while (l != r)= 的双指针、 =while (n > 1)= 的模拟题，意图读出来就明白。
+3. *「至少执行一次」* ：用 =do-while= 。菜单、用户确认、需要先读一次再决定是否继续的交互逻辑。
+
+ACM 里的读入模式是 =while= 的主场：
+
+#+begin_src cpp :exports code
+int x;
+while (scanf("%d", &x) != EOF) {   // read until end of input
+    // process x
+}
+#+end_src
+
+** =continue= 揭示的真实差别： =for= 与 =while= 并不等价
+
+表面上 =for= 可以改写成 =while= ，但 Milo Yip 在同一回答里点出了最实质的差异： *continue 的语义* 。
+
+- 在 =for= 里遇到 =continue= ，会先跳到 ITER（第三表达式）再回到 COND——推进动作永远被执行。
+- 在 =while= 里遇到 =continue= ，直接跳回条件判断；如果推进语句写在循环体末尾，就会被跳过。
+
+#+begin_src cpp :exports code
+// for version: always advances, always terminates
+for (int i = 0; i < 10; ++i) {
+    if (i % 2 == 0) continue;
+    printf("%d ", i);            // prints odd numbers only
+}
+
+// while version: same output but the increment must sit before continue
+int i = 0;
+while (i < 10) {
+    ++i;                          // advance first, then the body
+    if (i % 2 == 0) continue;
+    printf("%d ", i);
+}
+#+end_src
+
+结论（同样来自知乎讨论）： =for= 把「推进」和「循环体」解耦，天然免疫这一类忘记推进的 bug；多数场合优先 =for= ， =while= 留给语义上确实是「条件循环」的场景（见参考资料 #1）。
+
+** =++i= 还是 =i++= ？
+
+这是个 C++ 面试高频问题。知乎回答《为什么有些 C++ 程序员喜欢在循环里用 ++i 而不是 i++？》的结论： *对于 int 这类内置类型，现代编译器生成的代码完全相同* ，性能差异是都市传说。真正的差别只出现在自定义类型上—— =i++= 需要保存原值副本返回，理论上多一次拷贝；对迭代器等重载了运算符的类型， =++i= 是更稳妥的习惯（见参考资料 #3）。
+
+* 第二部分：循环的三要素与四大坑
+
+任何循环都能拆成三个部件，写循环时逐项检查：
+
+1. *初始化* ：循环变量从哪里出发？初值放对了吗？
+2. *条件判断* ：什么时候停？边界是 <= 还是 <？
+3. *推进* ：每一轮结束前，状态朝「结束」前进了多少？
+
+新手错误几乎全部落在「推进」和「边界」上。四大经典坑：
+
+- *忘推进，死循环* ： =while= 体里忘了 =++i= ，或推进语句被 =continue= 跳过（上一节刚讲过）。
+- *边界差一* ：算长度用 =i <= n= 还是 =i < n= ？打印 1 到 100，循环条件到底写哪个？下一个部分专门讲这件事。
+- *嵌套时推进写错层* ：内层循环的推进被放到了外层，打印出来的图案永远不对。
+- *内外层变量同名* ：嵌套循环内外用同一个变量，循环控制立即混乱，甚至死循环。
+
+一条实用建议：写循环时 *先写条件和退出路径，再写循环体* 。很多死循环是因为「先想清楚要干什么」被跳过了。
+
+* 第三部分：break 与 continue
+
+** 语义一张图
+
+#+begin_src mermaid :exports code
+flowchart LR
+    START(["进入本轮循环"]) --> CHECK{"continue 出现在本轮的哪个位置？"}
+    CHECK -->|"continue 之前"| SKIP["continue 之后的语句全部跳过<br/>直接开始下一轮"]
+    CHECK -->|"break 的位置"| OUT["整个循环立即结束<br/>继续执行循环之后的代码"]
+    SKIP --> NEXT["下一轮：先推进，再判断"]
+    OUT --> AFTER["循环后续语句"]
+#+end_src
+
+知乎《为什么有些程序员从来不用 break 和 continue？》总结了两条最该记住的规则（见参考资料 #9）：
+
+- =break= 退出的是 *它所在的那一层循环* ——嵌套循环里内层的 =break= 只结束内层，外层照跑。
+- =continue= 跳过的是 *本轮循环体中它之后的语句* ，不是「结束循环」。
+
+另一篇《为什么 if 语句里不能用 continue？》从编译规则角度提醒： =continue= 只合法存在于循环体内部，放在循环外的 =if= 里编译器直接报错（见参考资料 #12）。
+
+** 跳出多层循环的四种写法
+
+嵌套循环里想提前结束两层， =break= 做不到，常用四种办法：
+
+#+begin_src cpp :exports code
+// 1. flag variable
+bool found = false;
+for (int i = 0; i < n && !found; ++i)
+    for (int j = 0; j < n; ++j)
+        if (hit(i, j)) { found = true; break; }
+
+// 2. return from a helper function
+bool search() {
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            if (hit(i, j)) return true;
+    return false;
+}
+
+// 3. goto: blunt but effective, common in contest code
+for (int i = 0; i < n; ++i)
+    for (int j = 0; j < n; ++j)
+        if (hit(i, j)) goto done;
+done:;
+
+// 4. put the nested loops in a lambda and break out via return
+auto search = [&]() {
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            if (hit(i, j)) return true;
+    return false;
+};
+#+end_src
+
+知乎《Python 里怎么用 break 跳出多层循环？》把 flag 法称为「flag 大法」并列出五种方案，核心思想与这里完全一致（见参考资料 #11）。ACM 代码里 =goto= 虽然名声不好，但用于「跳出多层」是被广泛接受的用法。
+
+** 一个该 Manual Simulation 的经典题
+
+知乎上有个问题：「为什么会输出 42，我怎么算是 20？」——一段用循环求偶数和的程序，题主口算 20，程序输出 42。南京大学陈道蓄教授亲自逐行分析： =continue= 跳过了奇数项的累加，循环实际上加了 =2+4+6+8+10+12= ，答案就是 42；题主的 20 是只加到 8 的「以为」（见参考资料 #10）。
+
+这个题的价值不在答案，而在方法： *带 continue/break 的循环，必须手工模拟前几轮* ，在纸上画出每轮结束时每个变量的值。这是排查循环 bug 性价比最高的手段。
+
+* 第四部分：死循环：敌人还是朋友
+
+** 有害的死循环
+
+忘了推进、条件永真、该更新的状态没更新——这类死循环是 bug，表现为程序卡死、CPU 打满。知乎《为什么 for 循环这么耗时？》里有个量级直觉：CPU 一秒大约执行 10⁹ 条简单指令， =n= 取 1000 时三层嵌套已经是 10⁹ 量级，「哪怕循环体只有 =i++= 也要接近一秒」（见参考资料 #16）。
+
+《死循环会运行多久，和 CPU 有什么关系？》下的高票说法很直白： *只要程序不遇到异常且没人打断，死循环会永远跑下去* ；操作系统本身就是一个循环，区别只是它有退出条件（见参考资料 #15）。
+
+** 有益的死循环
+
+=while (1)= 在工程里是 *架构模式* ，不是 bug：
+
+#+begin_src cpp :exports code
+// microcontroller main loop: no OS, program must never fall off the end
 int main() {
-    for (int i = 1; i <= 9; i++) {
-        for (int j = 1; j <= i; j++) {
-            cout << j << "*" << i << "=" << i * j;
-            if (j < i) cout << "\t";
-        }
-        cout << endl;
+    setup();
+    while (1) {
+        poll_sensors();
+        update_outputs();
+        feed_watchdog();   // missing this => hardware reset
     }
-    return 0;
 }
 #+end_src
 
-* 鸡兔同笼问题
+知乎《while(1) 到底是什么循环？》归纳了单片机里的三种用法：防止程序跑飞的兜底、检测到错误后停摆等待复位、配合看门狗主动触发硬件复位（见参考资料 #14）。服务器的事件循环、游戏主循环、GUI 消息泵，都是同一个模式。区分「bug 型死循环」和「架构型死循环」的标准只有一条： *有没有设计好的退出条件或喂狗机制* 。
 
-问：鸡兔同笼有30个头，90只脚，求鸡兔各有多少？
+* 第五部分：嵌套循环
 
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
-int main() {
-    int heads = 30, feet = 90;
+** 次数是乘出来的
 
-    for (int chicken = 0; chicken <= heads; chicken++) {
-        int rabbit = heads - chicken;
-        if (2 * chicken + 4 * rabbit == feet) {
-            cout << "鸡: " << chicken << endl;
-            cout << "兔: " << rabbit << endl;
-        }
-    }
+外层跑 =a= 次，内层跑 =b= 次，内层体总共执行 =a × b= 次——这就是复杂度分析的乘法法则，也是嵌套循环唯一需要记住的算式。
 
-    return 0;
+#+begin_src mermaid :exports code
+sequenceDiagram
+    participant O as 外层循环 i
+    participant I as 内层循环 j
+    Note over O: i = 0
+    O->>I: 进入本轮
+    I-->>I: j 完整跑一遍（b 次）
+    I-->>O: 内层结束
+    Note over O: i = 1
+    O->>I: 进入本轮
+    I-->>I: j 完整跑一遍（b 次）
+    I-->>O: 内层结束
+    Note over O: ... 重复 a 轮
+    Note over O,I: 内层体总计执行 a × b 次
+#+end_src
+
+知乎盐选《多重循环——循环的嵌套》把嵌套的规则写得很清楚：内外循环变量不能同名；内层要执行的语句必须用 ={}= 括起来；不属于内循环的语句要放在内循环体之外、外层循环体之内；「与循环有关的变量赋初值的位置」是多重循环最值得注意的地方（见参考资料 #4）。
+
+** 图案打印：先找公式，再写循环
+
+打印图形题（三角形、乘法表、菱形）是 ACM 新手村的经典关卡。套路是 *把第 i 行该做什么用公式写出来* ，循环只是公式的执行器。
+
+等腰三角形，第 =i= 行有 =rows - i= 个空格和 =2i - 1= 个星号：
+
+#+begin_src cpp :exports code
+int rows = 5;
+for (int i = 1; i <= rows; ++i) {
+    for (int j = 0; j < rows - i; ++j) printf(" ");  // leading spaces
+    for (int k = 0; k < 2 * i - 1; ++k) printf("*"); // stars
+    printf("\n");                                     // newline belongs to the OUTER loop
 }
 #+end_src
 
-当然除了上面的暴力循环的方式，还可以使用如下的方式解决（能用数学方法来解决的问题，就不要用循环的方式来处理）：
+输出：
 
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
-int main() {
-    int heads = 30, feet = 90;
+#+begin_example
+    *
+   ***
+  *****
+ *******
+*********
+#+end_example
 
-    // 设鸡有 x 只，兔有 y 只
-    // x + y = heads
-    // 2x + 4y = feet
-    // 解得：y = (feet - 2*heads) / 2
-    //       x = heads - y
+注意 =printf("\n")= 的位置：它在 *外层* 循环体里。把换行放错层，图案立刻糊掉——知乎《Python 里 print 的缩进为什么会影响结果的排布？》说的就是这件事，缩进（也就是语句的归属层）决定了输出的形状（见参考资料 #5）。
 
-    int rabbit = (feet - 2 * heads) / 2;
-    int chicken = heads - rabbit;
+九九乘法表只需要注意列数随行变化：第 =i= 行内循环跑到 =i= 而不是 9。
 
-    cout << "鸡: " << chicken << endl;
-    cout << "兔: " << rabbit << endl;
-
-    return 0;
+#+begin_src cpp :exports code
+for (int i = 1; i <= 9; ++i) {
+    for (int j = 1; j <= i; ++j)
+        printf("%d*%d=%-4d", j, i, i * j);
+    printf("\n");
 }
 #+end_src
 
-* 求如下表达式的值
-:PROPERTIES:
-:ID:       be2f9d43-2575-4458-8c07-5f166f292da2
-:END:
+知乎的 Java 循环经典题集把「5×5 矩阵、等腰三角形、九九乘法表」放在一组，共性就是「外层管行、内层管列」（见参考资料 #5、#6）。
 
-$$ s = 1 + (1+2)+(1+2+3)+ ... + (1+2+3 .. +n) $$
+* 第六部分：经典例题
 
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
+每个例题都先给思路，再给代码。建议先自己写，再对照。
 
-int main() {
-  int n, s = 0, sum = 0;
-  cin >> n;
-  for (int i = 1; i <= n; i++) {
-    sum += i;
-    s += sum;
-  }
-  cout << s << endl;
+** 例 1：累加与高斯公式
+
+#+begin_src cpp :exports code
+// loop version: O(n)
+long long sum = 0;
+for (int i = 1; i <= n; ++i) sum += i;
+
+// closed form: O(1), the same answer
+long long sum2 = (long long)n * (n + 1) / 2;
+#+end_src
+
+ACM 里 =n= 可以到 10⁶ 以上，累加必须用 =long long= ： =int= 存不下 =(10^6)²/2 ≈ 5×10^11= 。这个例子也是「算法优化」的最小演示：同一个答案，O(n) 与 O(1) 的差距随 n 线性放大。
+
+** 例 2：阶乘
+
+#+begin_src cpp :exports code
+long long fact = 1;
+for (int i = 2; i <= n; ++i) fact *= i;
+#+end_src
+
+注意两点：初值 =1= 而不是 =0= ；=13! = 6227020800= 已超出 32 位 =int= 范围，20 的阶乘只有大整数能存（C++ 里需手写高精度，Python 无此烦恼）。
+
+** 例 3：斐波那契——递推 beats 递归
+
+递归版 =fib(n-1)+fib(n-2)= 的复杂度是 O(2ⁿ)，循环递推是 O(n)——这是「递归与循环」最经典的一次对决：
+
+#+begin_src cpp :exports code
+// iterative DP: O(n) time, O(1) space
+long long a = 0, b = 1;
+for (int i = 0; i < n; ++i) {
+    long long c = a + b;
+    a = b;
+    b = c;
 }
+// a is now F(n)
 #+end_src
 
-* 打印三角形问题
+知乎《什么是递归，递归和循环的区别是什么？》对这类演进给过完整对比：循环不需要基准情形、更省内存、更快；递归的领地是树形结构、回溯、多子问题（见参考资料 #20）。另有一篇专门讨论「所有递归都能改写成循环吗」——理论上可以（图灵完备意义下），但要手动维护栈，写不好照样溢出（见参考资料 #21）。
 
-#+begin_src bash
-,*****
- ,****
-  ,***
-   ,**
-    ,*
-#+end_src
+** 例 4：素数判断，O(√n) 就够
 
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
+试除到 =n-1= 是 O(n)，试除到 =√n= 是 O(√n)。原理：若 =x= 是大于 =√n= 的因子，则 =n/x= 是小于 =√n= 的因子——大因子必然配对小因子。
 
-int main() {
-  int n;
-  cin >> n;
-  for(int i=0;i<n;i++) {
-    for(int j=i;j<n;j++) {
-      cout << '*';
-    }
-    cout << '\n'; // 如果使用 endl，会刷新缓冲区，导致速度下降
-  }
-}
-#+end_src
-
-上面这个程序能实现结果吗？你需要怎么修改？
-
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
-
-int main() {
-  int n;
-  cin >> n;
-  for(int i=0;i<n;i++) {
-    for(int j=0;j<i;j++) {
-      cout << ' ';
-    }
-    for(int j=i;j<n;j++) {
-      cout << '*';
-    }
-    cout << '\n'; // 如果使用 endl，会刷新缓冲区，导致速度下降
-  }
-}
-#+end_src
-
-* 水仙花数（Narcissistic Number）
-
-定义： 水仙花数是指一个 $n$ 位数，其各位数字的 $n$ 次方之和等于该数本身。
-示例：
-- 3位数水仙花数：
-  - $153 = 1^3 + 5^3 + 3^3 = 1 + 125 + 27 = 153$
-  - $370 = 3^3 + 7^3 + 0^3 = 27 + 343 + 0 = 370$
-  - $371 = 3^3 + 7^3 + 1^3 = 27 + 343 + 1 = 371$
-  - $407 = 4^3 + 0^3 + 7^3 = 64 + 0 + 343 = 407$
-- 1位数：
-  - 0, 1, 2, 3, 4, 5, 6, 7, 8, 9（各位数字的1次方等于自身）
-- 4位数：1634、8208、9474 等
-- 5位数：54748、92727、93084 等
-别名： 也称为自恋数、阿姆斯特朗数（Armstrong Number）
-
-#+begin_src c++
-#include <bits/stdc++.h>
-using namespace std;
-int main() {
-    for (int n = 100; n <= 999; n++) {
-        int a = n / 100;       // 百位
-        int b = n / 10 % 10;  // 十位
-        int c = n % 10;        // 个位
-
-        int sum = a*a*a + b*b*b + c*c*c;
-
-        if (sum == n) {
-            cout << n << endl;
-        }
-    }
-    return 0;
-}
-#+end_src
-
-* 素数
-判断素数（Prime Number）的算法有很多，根据数据范围的大小和对效率的要求，可以选择不同的算法。以下是从基础到高级的常见算法分类：
-
-** 1. 试除法 (Trial Division)
-这是最直观、最基础的算法，适合判断 *单个较小整数* 是否为素数。
-
-- *基本思路* ：
-  如果要判断 \(n\) 是否为素数，尝试用 \(2\) 到 \(n-1\) 之间的所有整数去除 \(n\)。如果都不能整除，则 \(n\) 是素数。
-- *优化版本（常用）* ：
-  1. 只需试除到 \(\sqrt{n}\) 即可。因为如果 \(n\) 有因子，必然有一个因子小于等于 \(\sqrt{n}\)。
-  2. 除了 2 以外，只需试除奇数。
-- *时间复杂度* ：\(O(\sqrt{n})\)
-- *适用场景* ：判断单个大数（如 \(10^{9}\) 以内）是否为素数。
-
-*C++ 代码示例：*
-
-#+begin_src cpp
+#+begin_src cpp :exports code
 bool isPrime(int n) {
     if (n <= 1) return false;
-    if (n == 2) return true;
-    if (n % 2 == 0) return false; // 排除偶数
-    for (int i = 3; i * i <= n; i += 2) { // 只遍历奇数到 sqrt(n)
+    for (int i = 2; i * i <= n; ++i)   // note: i*i <= n, not i <= sqrt(n)
         if (n % i == 0) return false;
-    }
     return true;
 }
 #+end_src
 
---------------
+代码里写 =i*i<=n= 而不是 =i<=sqrt(n)= ：前者是整数运算，无浮点误差； =n= 大时注意 =i*i= 溢出（可用 =i<=sqrt(n)= 或 64 位中间量）。知乎 ACM 集训队队员的数论回答进一步给出 6k±1 优化（只枚举 =6k+1= 和 =6k+5= ，砍掉 2/3 的枚举量）和 Miller-Rabin 素性测试（见参考资料 #7）。
 
-** 2. 埃拉托斯特尼筛法 (Sieve of Eratosthenes)
-这是最经典的 *批量求素数* 算法，适合找出 \(1\) 到 \(N\) 范围内的所有素数。
+#+begin_src mermaid :exports code
+flowchart TD
+    S1["输入 n"] --> Q1{"n <= 1？"}
+    Q1 -->|"是"| R1["返回 false"]
+    Q1 -->|"否"| L1["i = 2"]
+    L1 --> Q2{"i * i <= n？"}
+    Q2 -->|"否"| R2["返回 true：没有因子"]
+    Q2 -->|"是"| Q3{"n % i == 0？"}
+    Q3 -->|"是"| R3["返回 false：找到因子"]
+    Q3 -->|"否"| STEP["i = i + 1"] --> Q2
+#+end_src
 
-- *基本思路* ：
-  1. 创建一个布尔数组，初始假设所有数都是素数。
-  2. 从 2 开始，将 2 的所有倍数标记为合数。
-  3. 找到下一个未被标记的数（即素数），将其所有倍数标记为合数。
-  4. 重复直到处理完 \(\sqrt{N}\)。
-- *时间复杂度* ： \(O(N \log \log N)\)
-- *空间复杂度* ： \(O(N)\)
-- *适用场景* ： \(N\) 在 \(10^7\) 或 \(10^8\) 以内，需要快速获取大量素数。
+** 例 5：埃氏筛——用循环标记代替反复判断
 
-*C++ 代码示例：*
+要输出 1..n 的所有素数，逐个判断是 O(n√n)；埃拉托斯特尼筛法是 O(n log n)，欧拉筛是 O(n)。
 
-#+begin_src cpp
-const int MAXN = 1000005;
-bool is_prime[MAXN];
-vector<int> primes;
+#+begin_src mermaid :exports code
+flowchart TD
+    A["初始化：全部标记为素数"] --> B["p[1] = false"]
+    B --> C["i 从 2 到 n"]
+    C --> D{"p[i] 仍是素数？"}
+    D -->|"否"| C
+    D -->|"是"| E["j 从 i*i 开始，每次加 i"]
+    E --> F["p[j] = false：标记为合数"]
+    F --> G{"j + i <= n？"} -->|"是"| F
+    G -->|"否"| C
+    C --> H["输出所有仍为素数的下标"]
+#+end_src
 
-void sieve(int n) {
-    fill(is_prime, is_prime + n + 1, true);
-    is_prime[0] = is_prime[1] = false;
-    for (int i = 2; i * i <= n; ++i) {
-        if (is_prime[i]) {
-            for (int j = i * i; j <= n; j += i)
-                is_prime[j] = false;
-        }
+内层循环从 =i*i= 而不是 =2*i= 起跳，因为小于 =i*i= 的合数早已被更小的素数筛掉——这是筛法最经典的优化。代码与欧拉筛（每个合数只被最小素因子筛一次）见知乎《算法竞赛如何训练数论这一块？》和《机试小课堂丨C++ 数论》（见参考资料 #7、#8）。
+
+** 例 6：最大公约数——欧几里得与循环不变式
+
+#+begin_src cpp :exports code
+// Euclid: gcd(a, b) == gcd(b, a % b)
+int gcd(int a, int b) {
+    while (b != 0) {          // loop invariant: gcd(a, b) unchanged
+        int r = a % b;
+        a = b;
+        b = r;
     }
-    // 收集素数
-    for (int i = 2; i <= n; ++i) {
-        if (is_prime[i]) primes.push_back(i);
+    return a;
+}
+#+end_src
+
+每次迭代 =b= 严格变小（ =a % b < b= ），所以必然终止——判断一个循环会不会死，就要找这样一个 *严格递减且有下界的量* 。
+
+这个循环同时示范了「循环不变式」的写法： =gcd(a, b)= 在整个循环过程中保持不变，退出时 =b = 0= 于是 =gcd(a, 0) = a= 即答案。证明循环正确就两步：不变式每轮保持、退出时不变式给出结论。
+
+#+begin_src mermaid :exports code
+flowchart TD
+    G1["输入 a, b"] --> G2{"b != 0？"}
+    G2 -->|"否"| G3["返回 a"]
+    G2 -->|"是"| G4["r = a % b<br/>不变式：gcd(a,b) 保持恒定"]
+    G4 --> G5["a = b; b = r<br/>b 严格变小，必然终止"]
+    G5 --> G2
+#+end_src
+
+** 例 7：水仙花数
+
+三位数 =abc= 满足 =a³+b³+c³= 恰等于 =abc= ，经典四个：153、370、371、407。知乎《Java 如何理解水仙花数？》下的定义很干脆：各位数字立方和等于自身的三位数（见参考资料 #10 之外的另一篇，见参考资料 #13）。
+
+#+begin_src cpp :exports code
+for (int n = 100; n < 1000; ++n) {
+    int a = n / 100, b = n / 10 % 10, c = n % 10;  // split digits
+    if (a*a*a + b*b*b + c*c*c == n)
+        printf("%d\n", n);
+}
+#+end_src
+
+拆位三连（ =/100= 、 =/10 % 10= 、 =%10= ）在 ACM 里天天用到，而 =while (x > 0) { x /= 10; }= 是不限位数的通用拆位法。
+
+** 例 8：穷举法——鸡兔同笼与枚举三原则
+
+「头 =h= 个，脚 =f= 只，鸡兔各几只？」直接用方程会被出题人反杀（比如动物种类变多时），穷举法才是通用解：
+
+#+begin_src cpp :exports code
+for (int chickens = 0; chickens <= h; ++chickens) {
+    int rabbits = h - chickens;
+    if (2 * chickens + 4 * rabbits == f) {
+        printf("%d %d\n", chickens, rabbits);
+        break;   // one solution assumed
     }
 }
 #+end_src
 
---------------
+穷举三原则： *枚举范围尽量小* （鸡最多 =h= 只，不需要枚举到 =f= ）、 *约束条件尽早剪枝* （脚数不符就提前下一轮）、 *找到解就立刻 break* 。知乎盐选把穷举列为「循环结构的案例」专门训练，原因就在于大量 ACM 简单题的满分解法就是带剪枝的枚举（见参考资料 #6）。
 
-** 3. 线性筛法 / 欧拉筛 (Linear Sieve / Euler Sieve)
-埃氏筛法的缺点是某些合数会被多次标记（例如 6 会被 2 和 3 各标记一次）。线性筛法保证了 *每个合数只被其最小质因子标记一次* 。
+** 例 9：多组数据读到 EOF
 
-- *基本思路* ：
-  维护一个素数表。遍历每个数 \(i\)，用当前已知的素数 \(p\) 去乘 \(i\) 来标记合数。一旦 \(i\) 能被 \(p\) 整除，就停止（保证 \(p\) 是 \(i \times p\) 的最小质因子）。
-- *时间复杂度* ： \(O(N)\) （真正的线性时间）
-- *适用场景* ：\(N\) 较大（如 \(10^7\) ~ \(10^8\)），且对时间要求极其严格，或者需要同时计算积性函数（如欧拉函数 \(\phi\)、莫比乌斯函数 \(\mu\)）。
+ACM 题面最常见的一句话：「输入包含多组数据，以 EOF 结束」。
 
-*C++ 代码示例：*
-
-#+begin_src cpp
-const int MAXN = 1000005;
-bool is_prime[MAXN];
-int primes[MAXN], cnt = 0;
-
-void linear_sieve(int n) {
-    fill(is_prime, is_prime + n + 1, true);
-    is_prime[0] = is_prime[1] = false;
-    for (int i = 2; i <= n; ++i) {
-        if (is_prime[i]) primes[cnt++] = i;
-        for (int j = 0; j < cnt && i * primes[j] <= n; ++j) {
-            is_prime[i * primes[j]] = false;
-            if (i % primes[j] == 0) break; // 关键步骤：保证线性复杂度
-        }
-    }
-}
+#+begin_src cpp :exports code
+int a, b;
+while (scanf("%d %d", &a, &b) != EOF)   // consume pairs until input ends
+    printf("%d\n", a + b);
 #+end_src
 
---------------
+本地测试时用文件重定向： =./a.out < input.txt= 。注意 =scanf= 返回的是成功读入的项目数，!= EOF= 才是正确的循环条件；写成 =while (~scanf(...))= 是等价简写（ =~EOF != 0=）。
 
-** 4. 米勒 - 拉宾素性测试 (Miller-Rabin Primality Test)
-这是一种 *概率算法* ，用于判断 *非常大的整数* （如 \(10^{18}\) 甚至更大）是否为素数。
+* 第七部分：循环即复杂度
 
-- *基本思路* ：
-  基于费马小定理和二次探测定理。通过选取若干个随机底数进行测试。如果通过了所有测试，该数极大概率是素数。
-- *特点* ：
-  - 可以通过选取特定的基底，使其在 \(64\) 位整数范围内变成 *确定性算法* （即结果 100% 正确）。
-  - 速度非常快。
-- *时间复杂度* ：\(O(k \log^3 n)\)，其中 \(k\) 是测试轮数。
-- *适用场景* ：判断单个超大整数（超过 \(10^9\)，甚至达到 \(10^{18}\) 或更高）是否为素数。
+** 循环次数就是复杂度
 
---------------
+复杂度分析的全部秘密： *数清每行代码被执行多少次* 。加法法则——顺序执行的代码取最大量级；乘法法则——嵌套循环取次数乘积。知乎《时间复杂度与空间复杂度》把这两条法则和常见量级（O(1)、O(log n)、O(n)、O(n log n)、O(n²)、O(2ⁿ)、O(n!)）整理得非常系统，是入门复杂度分析最值得读的中文材料之一（见参考资料 #18）。
 
-** 5. AKS 素性测试 (AKS Primality Test)
-- *地位* ：第一个被证明的、通用的、确定性的、多项式时间的素性测试算法（2002年提出）。
-- *现状* ：虽然理论意义重大，但在实际应用中，由于常数项过大，速度远不如米勒 - 拉宾测试，因此很少在编程竞赛或工程中使用。
-
---------------
-
-** 总结与选择建议
-| 场景                                                   | 推荐算法         | 原因                                   |
-|--------------------------------------------------------+------------------+----------------------------------------|
-| *判断单个小整数* (\(n < 10^9\))                          | *试除法 (优化版)*  | 代码简单，速度足够快。                 |
-| *批量求 \(1 \sim N\) 的素数* (\(N \le 10^7\))                 | *埃拉托斯特尼筛法* | 实现简单，效率高。                     |
-| *批量求 \(1 \sim N\) 的素数* (\(N\) 很大) 或 *需计算积性函数* | *线性筛 (欧拉筛)*  | 复杂度 \(O(N)\)，最优解。              |
-| *判断单个超大整数* (\(n > 10^9\))                        | *米勒 - 拉宾测试*  | 试除法太慢，筛法空间不够，此算法最快。 |
-
-* 冒泡排序
-:PROPERTIES:
-:ID:       6d6c8e51-5517-4cab-98b4-ebccccdd353a
-:END:
-
-[[file:../../static/content-org/acm/0003-loop-practice.org/v2-5a15e1d04745123a0cc6de5a90e881d9_b.gif]]
-
-冒泡排序算法，一种通过交换数据元素位置来进行排序的交换排序算法。
------
-
-** 什么是冒泡排序？
-
-定义来自于[[https://en.wikipedia.org/wiki/Bubble_sort][维基百科，冒泡排序，Bubble Sort.]]
-
-冒泡排序，有时被称为“下沉排序”(sinking sort)，是一种简单的排序算法，它反复地遍历列表进行排序，[[https://zhida.zhihu.com/search?content_id=8141823&content_type=Article&match_order=1&q=遍历过程&zhida_source=entity][遍历过程]]中比较每一对相邻的项，如果它们的顺序是相反的，则交换它们。对列表的遍历是持续进行的，一直到列表变成有序，不需要交换为止。该算法是一种比较排序，它以更小或更大的元素（根据实际情况而定）“冒泡”到列表顶部的方式命名。该算法的优点是很简单，通俗易懂；但对于大多数问题来说，它太费时间且不切实际。如果输入列表中大部分元素都是有序的，只有一些很少的无序元素，那么气泡排序是可行的。
-
-简而言之，我们假设要求是把输入数组中的元素按照从小到大排好序；那么从一个列表的头部开始，比较两个相邻的元素，如果第一个比第二大，则交换它们的位置，如果第二个比第一个大，就不用管它们；接着比较第二个和第三个，第三个和第四个...直到倒数第二个和倒数最后一个；第一遍结束的时候，我们至少可以保证最后一个元素是最大的。然后再继续重复这个过程（第二遍遍历的时候可以加上“保证倒数第二个元素是第二大的”，第三遍遍历的时候可以加上“保证倒数第三个元素是第三大的”......），直到列表中所有的元素都是有序，从小到大的。
-
-** 基本思想
-
-*输入* ：一系列的无序元素（比如说，数字）组成的输入数组A
-
-*经过* ：冒泡排序的经过比较通俗易懂，就像我在什么是冒泡排序中介绍里说的一样，我们假设要求是把输入数组中的元素按照从小到大排好序；那么从一个列表的头部开始，比较两个相邻的元素，如果第一个比第二大，则交换它们的位置，如果第二个比第一个大，就不用管它们；接着比较第二个和第三个，第三个和第四个...直到倒数第二个和倒数最后一个；第一遍结束的时候，我们至少可以保证最后一个元素是最大的。然后再继续重复这个过程（第二遍遍历的时候可以加上“保证倒数第二个元素是第二大的”，第三遍遍历的时候可以加上“保证倒数第三个元素是第三大的”......），直到列表中所有的元素都是有序，从小到大的。
-
-*输出* ：输出数组B，里面包含的元素都是A 中的但是已经按照要求拍好了顺序（比如说，从小到大）
-
-** 图解
-
-#+CAPTION: 过程比较快，每次移动都是在对比后进行的
-[[file:../../static/content-org/acm/0003-loop-practice.org/v2-9dd4ecd8b6cdea12a61f5faffbcfe411_b.gif]]
-
-** 评价算法好坏
-
-分类：排序算法
-
-目标数据结构：数组
-
-最坏 时间复杂度 ：比较部分 $O(n^2)$ ，交换部分 $O(n^2)$ ；总体 $O(n^2)$
-
-最优时间复杂度：比较部分 $O(n)$ ，交换部分 $O(1)$ ；总体 $O(n)$ 【这里解释一下，最好情况也就是原本的输入数组A 里面的元素就是符合条件排好序了，只需要遍历一遍就可以了】
-
-平均时间复杂度：比较部分 $O(n^2)$ ，交换部分 $O(n^2)$ ；总体 $O(n^2)$
-
-最坏空间复杂度：$O(1)$
-
-** 实例分析
-
-假设现在有输入数组 A{6,5,3,1,8,7,2,4}
-
-第一遍遍历，6和5对比，6比5大，所以交换位置；6和3对比，6比3大，再次交换位置；6和1比较，6比1大，交换位置；现在数组是{5,3,1,6,8,7,2,4}. 6和8对比，6比8小，不变；8和7对比，8比7大，交换位置；8和2对比，交换位置；8和4对比，交换位置；第一遍遍历结果是{5,3,1,6,7,2,4,8}. 我们找出了最大值是8.
-
-第二遍遍历，过程和上述一样，我们找出了第二大的值是7.
-
-第三遍遍历，过程和上述一样，我们找出了第三大的值是6.
-
-......
-
-第八遍遍历，过程和上述一样，我们找出了最小的值是1.
-
-至此，我们得到了输出数组B{1,2,3,4,5,6,7,8}
-
-*流程展示图*
-
-#+CAPTION: 动图图解比较慢，按照从小到大的顺序要求排列
-[[file:../../static/content-org/acm/0003-loop-practice.org/v2-a4b8ad55cd4461c0173c92d7735bb106_b.gif]]
-
-** 代码展示
-
-*伪代码*
-
-伪代码来源：[[https://www.algorithmist.com/index.php/Bubble_sort][Bubble sort - Algorithmist]]
-
-#+begin_src c
-// 假设我们有一个array 名字是a，尺寸大小是n
-
-swapped = true //设定一个flag, 一开始是正确的
-while swapped  //开始交换循环
-  swapped = false
-  for j from 0 to n - 2  //从0到n-2，为什么是这个循环起始？
-     if a[j] > a[j + 1]  //如果前一个数大于后一个数
-        swap( a[j], a[j + 1] )   //交换两个数的位置
-        swapped = true
+#+begin_src mermaid :exports code
+flowchart LR
+    T0["无循环、无递归<br/>O(1)"]
+    T1["单层循环 n 次<br/>O(n)"]
+    T2["循环里变量翻倍<br/>O(log n)"]
+    T3["n 次循环套 log n 内层<br/>O(n log n)"]
+    T4["两层循环 n × n<br/>O(n^2)"]
+    T5["三层循环 n × n × n<br/>O(n^3)"]
+    T0 --> T1 --> T2 --> T3 --> T4 --> T5
 #+end_src
 
-#+begin_src c
-#include <bits/stdc++.h> // 万能头文件
-
-using namespace std;
-
-int main() {
-    // 优化输入输出效率（虽然对于10个数没必要，但是好习惯）
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    const int N = 10;
-    int a[N];
-
-    // 1. 输入 10 个整数
-    cout << "请输入 10 个整数：" << endl;
-    for (int i = 0; i < N; ++i) {
-        cin >> a[i];
-    }
-
-    // 2. 执行冒泡排序算法 (严格遵循你的逻辑)
-    bool swapped = true; // 设定一个 flag, 一开始是 true (对应伪代码的 "一开始是正确的"，意为需要开始检查)
-
-    // while swapped: 只要发生过交换，就继续下一轮
-    while (swapped) {
-        swapped = false; // 每一轮开始前，假设已经是有序的（没有发生交换）
-
-        // for j from 0 to n - 2 (修正：防止 a[j+1] 越界)
-        // 伪代码中的 "0 to n-1" 通常隐含意思是比较 (j, j+1)，所以 j 只能到 n-2
-        for (int j = 0; j < N - 1; ++j) {
-            if (a[j] > a[j + 1]) { // 如果前一个数大于后一个数
-                swap(a[j], a[j + 1]); // 交换两个数的位置 (使用 STL 的 swap)
-                swapped = true;       // 标记发生了交换，说明还需要下一轮
-            }
-        }
-    }
-
-    // 3. 输出排序后的结果
-    cout << "排序后的数组：" << endl;
-    for (int i = 0; i < N; ++i) {
-        cout << a[i] << (i == N - 1 ? "" : " ");
-    }
-    cout << endl;
-
-    return 0;
-}
-#+end_src
-
-** 优化？
-
-1. 每次遍历，都不需要考虑已经确定排序好的数。比如说，第一次遍历后，我们知道最后一个数已经确定了，那么最后一个数在下次遍历就不需要考虑了；第二次便利后，倒数第二个数和倒数第一个数就在第三次遍历中不需要被考虑了.....也就是说，第i 次遍历后，倒数第i 个数及其之后的数都不需要在i+1 次遍历中被考虑。
-
-    *伪代码*
-    #+begin_src c
-    // 假设我们有一个array 名字是a，尺寸大小是n
-
-    for i from 1 to n //还是会有n 遍遍历
-        swaps = 0
-        for j from 0 to n - i //常规交换步骤
-        if a[j] > a[j + 1]
-        swap( a[j], a[j + 1] )
-        swaps = swaps + 1
-        if swaps = 0  //当swaps 是0，退出该遍历即可
-        break
-    #+end_src
-    *代码实现：*
-    #+begin_src c
-    #include <bits/stdc++.h>
-
-    using namespace std;
-
-    int main() {
-        // 优化输入输出
-        ios::sync_with_stdio(false);
-        cin.tie(nullptr);
-
-        const int N = 10;
-        int a[N];
-
-        // 1. 输入 10 个整数
-        cout << "请输入 10 个整数：" << endl;
-        for (int i = 0; i < N; ++i) {
-    	cin >> a[i];
-        }
-
-        // 2. 优化版冒泡排序
-        // 伪代码: for i from 1 to n
-        for (int i = 1; i <= N; ++i) {
-    	int swaps = 0; // 初始化交换计数器
-
-    	// 伪代码: for j from 0 to n - i
-    	// 解释：每一轮 i 增加，末尾就有 i 个元素是已经排好序的，不需要再比较
-    	// 当 i=1 时，j 跑到 N-2 (比较到 a[N-2] 和 a[N-1])
-    	// 当 i=N 时，j < 0，循环直接不执行（虽然理论上此时应该已经 break 了）
-    	for (int j = 0; j < N - i; ++j) {
-    	    if (a[j] > a[j + 1]) {
-    		swap(a[j], a[j + 1]);
-    		swaps = swaps + 1;
-    	    }
-    	}
-
-    	// 伪代码: if swaps = 0 then break
-    	// 位置关键：必须在内层 for 循环结束后判断
-    	if (swaps == 0) {
-    	    // 如果这一轮一次都没交换，说明已经完全有序，提前退出
-    	    break;
-    	}
-        }
-
-        // 3. 输出结果
-        cout << "优化算法排序后的数组：" << endl;
-        for (int i = 0; i < N; ++i) {
-    	cout << a[i] << (i == N - 1 ? "" : " ");
-        }
-        cout << endl;
-
-        return 0;
-    }
-    #+end_src
-2. 是否能再改进一些？
-    #+begin_quote
-    一个小小的改进就可以了。每次遍历，我们都去追踪数组中的元素是否交换了位置；如果没有，我们就可以放心大胆地认为序列里面的元素已经是有序排列好了的。
-    A small improvement can be made if each pass you keep track of whether or not an element was swapped. If not, you can safely assume the list is sorted.
-    引自 [[https://www.algorithmist.com/index.php/Bubble_sort][Bubble sort - Algorithmist]]
-    #+end_quote
-    *伪代码*
-    #+begin_src c
-    // 假设我们有一个array 名字是a，尺寸大小是n
-
-    for i from 2 to n //第一遍遍历我们追踪不了元素是否交换了位置，要从第二遍开始进行对比
-        swaps = 0
-        for j from 0 to n - 2 //只追踪到倒数第二大的数
-        if a[j] > a[j + 1]
-        swap( a[j], a[j + 1] )
-        swaps = swaps + 1
-        if swaps = 0
-        break
-    #+end_src
-    *代码实现：*
-    #+begin_src c
-    #include <bits/stdc++.h>
-
-    using namespace std;
-
-    int main() {
-        // 优化输入输出
-        ios::sync_with_stdio(false);
-        cin.tie(nullptr);
+几个判断要点：
 
-        const int N = 10;
-        int a[N];
+- *只关注执行次数最多的那段代码* ，常数项全部忽略—— =O(3n)= 就是 =O(n)= 。
+- 两层 =for= 并列（不嵌套）还是 O(n)；两层嵌套才是 O(n²)。
+- 嵌套循环执行次数若与输入规模无关（内层固定 100 次），仍是 O(n)。
+- 递归用递归树数节点， =fib= 的朴素递归是 O(2ⁿ)。
 
-        // 1. 输入 10 个整数
-        cout << "请输入 10 个整数：" << endl;
-        for (int i = 0; i < N; ++i) {
-            cin >> a[i];
-        }
+** 量级直觉：为什么三层循环很危险
 
-        // 2. 优化版冒泡排序
-        // 伪代码: for i from 1 to n
-        for (int i = 1; i <= N; ++i) {
-            int swaps = 0; // 初始化交换计数器
+=while (i < n) i = i*2;= 跑 =log₂n= 次； =i = i*3;= 是 O(log₃n) = O(log n)（底数忽略）。而 =n = 1000= 时：单层 10³、两层 10⁶、三层 10⁹——每秒 10⁹ 条简单指令的 CPU，三层嵌套哪怕循环体只有 =i++= 也接近 1 秒（见参考资料 #16）。ACM 题目的时间限制通常是 1 秒， *n³ 算法在 n=1000 时就是 TLE* ，这个数字要背下来。
 
-            // 伪代码: for j from 0 to n - i
-            // 解释：每一轮 i 增加，末尾就有 i 个元素是已经排好序的，不需要再比较
-            // 当 i=1 时，j 跑到 N-2 (比较到 a[N-2] 和 a[N-1])
-            // 当 i=N 时，j < 0，循环直接不执行（虽然理论上此时应该已经 break 了）
-            for (int j = 0; j < N - i; ++j) {
-                if (a[j] > a[j + 1]) {
-                    swap(a[j], a[j + 1]);
-                    swaps = swaps + 1;
-                }
-            }
+** 优化循环的三个方向
 
-            // 伪代码: if swaps = 0 then break
-            // 位置关键：必须在内层 for 循环结束后判断
-            if (swaps == 0) {
-                // 如果这一轮一次都没交换，说明已经完全有序，提前退出
-                break;
-            }
-        }
+知乎《C++ 中如何减少 for 循环的执行次数？》下徐欣的回答只有一句核心： *把嵌套改成并列* （见参考资料 #17）。展开成三条：
 
-        // 3. 输出结果
-        cout << "优化算法排序后的数组：" << endl;
-        for (int i = 0; i < N; ++i) {
-            cout << a[i] << (i == N - 1 ? "" : " ");
-        }
-        cout << endl;
+1. *降低量级* ：重新设计算法，从 O(n²) 到 O(n log n)。例如求 a+b+c=n 的勾股数，三层枚举可剪到两层（ =c= 由 =n-a-b= 直接算出），这就是剪枝。
+2. *减少内层工作量* ：循环体内提公因式、把不变量移出循环、数组访问换指针。
+3. *改善访存* ：把迭代次数多的循环放在内层、连续访问代替跳跃访问，对 cache 更友好。
 
-        return 0;
-    }
-    #+end_src
+优先级永远是 1 > 2 > 3：算法量级差一级，常数优化追不回来。
 
- -----
+* 第八部分：边界，「左闭右开」与差一错误
 
-* 选择排序
-:PROPERTIES:
-:ID: 8f7c9d62-6618-4dbc-89c5-fcdddded464b
-:END:
+Python 的 =range(1, 8)= 不含 8，知乎日报《Python 中的 range 函数为什么要设计成「左闭右开」的样子？》把这个设计追到了 Dijkstra 1982 年的手稿《Why numbering should start at zero》（见参考资料 #19）。Dijkstra 证明：表示 2 到 12 的序列有四种写法，只有 *2 ≤ i < 13* 同时满足——
 
-[[file:../../static/content-org/acm/0003-loop-practice.org/selection-sort.gif]]
+- 长度可直接由上下界相减得到，无需额外运算；
+- 下界用 ≤ 可以自然表示从 0 开始的序列；
+- 空序列表示为 =2 ≤ i < 2= ，语义自然。
 
-选择排序算法，一种通过选择最小（或最大）元素来进行排序的简单排序算法。
------
+C++ 的 STL 迭代器区间 =[begin, end)= 遵循同一约定： =end= 指向最后一个元素的下一个位置。知乎《为什么 STL 的容器和算法都用左闭右开区间？》补充了迭代器的理由：++ 与 != 两个操作即可遍历，最少操作（见参考资料 #19）。
 
-** 什么是选择排序？
+落到自己写代码上，三条军规：
 
-定义来自于[[https://en.wikipedia.org/wiki/Selection_sort][维基百科，选择排序，Selection Sort.]]
+1. 遍历 =n= 个元素，下标从 =0= 到 =n-1= ，条件写 *i < n* ；写 =i<=n= 就是缓冲区越界。
+2. 需要「长度」的场合（子数组、区间 DP、滑动窗口），永远优先左闭右开 =[l, r)= ，长度就是 =r - l= ，区间拼接无缝。
+3. 拿不准时 *把 n=1、n=2 的边界手动模拟一遍* ——边界值测试的基本假设就是「大量缺陷发生在边界上」。
 
-选择排序是一种简单直观的排序算法。它的工作原理是：首先在未排序序列中找到最小（大）元素，存放到排序序列的起始位置；然后，再从剩余未排序元素中继续寻找最小（大）元素，然后放到已排序序列的末尾。以此类推，直到所有元素排序完毕。该算法的优点是容易理解，实现简单；缺点是无论输入数据如何，时间复杂度都是 $O(n^2)$，效率较低。
-
-简而言之，我们假设要求是把输入数组中的元素按照从小到大排好序；那么首先在所有元素中找到最小的元素，将它与第一个位置的元素交换；然后在剩下的元素中找到最小的，将它与第二个位置的元素交换；接着在剩下的元素中继续找最小的，与第三个位置交换......直到所有元素都排好序。
+* 第九部分：递归与循环，怎么选
 
-** 基本思想
-
-*输入* ：一系列的无序元素（比如说，数字）组成的输入数组A
+理论结论（知乎《所有递归都可以改写成循环吗？》）： *可以* ，因为任何递归都是显式/隐式使用调用栈，改写成循环时手动维护这个栈即可；尾递归优化的本质更是直接把尾递归编译成循环（见参考资料 #21）。
 
-*经过* ：选择排序的基本思想是比较直观的。假设要求是把输入数组中的元素按照从小到大排好序。第一遍遍历，在所有元素中找到最小值，将它与第一个位置的元素交换；第二遍遍历，在剩下的元素中找到最小值，将它与第二个位置的元素交换；第三遍遍历，在剩下的元素中找到最小值，将它与第三个位置的元素交换......重复这个过程，直到倒数第二个元素也确定好了位置。
+工程上的选择标准更朴素：
 
-*输出* ：输出数组B，里面包含的元素都是A 中的但是已经按照要求排好了顺序（从小到大）
+| 维度 | 循环 | 递归 |
+|---|---|---|
+| 时间 | 无调用开销，快 | 函数调用有开销 |
+| 空间 | O(1) 常见 | 每层一帧，深了会爆栈 |
+| 代码 | 冗长，要显式推进 | 短，贴近问题定义 |
+| 领地 | 线性遍历、模拟、递推 | 树/图、回溯、分治、子问题 |
+| 坑 | 死循环、边界 | 爆栈、重复子问题（需 memo） |
 
-** 图解
+新手常见误区是「为了酷炫写递归」：阶乘、斐波那契、数组求和这类 *线性结构问题* ，循环递推永远更好；只有当问题天然是「自我相似」的（树高 = 1 + max(左右子树高)）时，递归才给出最短且最不易错的表述。
 
-#+CAPTION: 每次选择最小的元素放到前面
-[[file:../../static/content-org/acm/0003-loop-practice.org/selection-sort-animation.gif]]
+* 练习列表
 
-** 评价算法好坏
+按难度递增，建议按顺序刷：
 
-分类：排序算法
+1. 输入 n，输出 =1+2+...+n= 与 =n!= （注意溢出与 =long long= ）
+2. 输入 n，判断素数；再输出 100 以内所有素数
+3. 输入一个三位数，判断是否水仙花数
+4. 输入两个正整数，输出它们的最大公约数与最小公倍数
+5. 输入 n，输出斐波那契数列第 n 项（递推，非递归）
+6. 用欧几里得算法做第 4 题，并口述循环不变式
+7. 打印 5×5 星号方阵、等腰三角形、九九乘法表
+8. 输入一串整数，以 EOF 结束，输出它们的和与平均值
+9. 输入 n，反转一个整数（注意负数与末尾零）
+10. 判断回文字符串（双指针 =while= 循环）
+11. 用埃氏筛求 n=10⁶ 以内素数个数
+12. 枚举 1..100 的所有勾股数（两层循环 + 剪枝）
 
-目标数据结构：数组
+* 参考资料：知乎上的 20 个高质量讨论
 
-最坏时间复杂度：比较部分 $O(n^2)$，交换部分 $O(n)$；总体 $O(n^2)$
+本文的各处论点都来自下面这些知乎讨论，按文中出现顺序编号：
 
-最优时间复杂度：比较部分 $O(n^2)$，交换部分 $O(1)$；总体 $O(n^2)$
-
-平均时间复杂度：比较部分 $O(n^2)$，交换部分 $O(n)$；总体 $O(n^2)$
-
-最坏空间复杂度：$O(1)$
-
-** 实例分析
-
-假设现在有输入数组 A{64, 25, 12, 22, 11}
-
-
-*流程展示图*
-
-#+CAPTION: 选择排序动态演示
-[[file:../../static/content-org/acm/0003-loop-practice.org/v2-9dd4ecd8b6cdea12a61f5faffbcfe411_b.gif]]
-
-** 代码展示
-
-*伪代码*
-
-伪代码来源：[[https://www.algorithmist.com/index.php/Selection_sort][Selection sort - Algorithmist]]
-
-#+begin_src c
-// 假设我们有一个array 名字是a，尺寸大小是n
-
-for i from 0 to n - 2  // 从第一个元素到倒数第二个元素
-    min_idx = i         // 假设当前位置是最小值
-    for j from i + 1 to n - 1  // 在剩下的元素中找最小值
-        if a[j] < a[min_idx]   // 如果找到更小的
-            min_idx = j        // 更新最小值索引
-    if min_idx != i            // 如果最小值不是当前位置
-        swap(a[i], a[min_idx]) // 交换
-#+end_src
-
-#+begin_src c
-#include <bits/stdc++.h>  // 万能头文件
-
-using namespace std;
-
-int main() {
-    // 优化输入输出效率
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    const int N = 10;
-    int a[N];
-
-    // 1. 输入 10 个整数
-    cout << "请输入 10 个整数：" << endl;
-    for (int i = 0; i < N; ++i) {
-        cin >> a[i];
-    }
-
-    // 2. 执行选择排序算法
-    // 外层循环：从第一个元素到倒数第二个元素
-    for (int i = 0; i < N - 1; ++i) {
-        int min_idx = i;  // 假设当前位置是最小值
-
-        // 内层循环：在剩下的元素中找最小值
-        for (int j = i + 1; j < N; ++j) {
-            if (a[j] < a[min_idx]) {  // 如果找到更小的
-                min_idx = j;           // 更新最小值索引
-            }
-        }
-
-        // 如果最小值不是当前位置，交换
-        if (min_idx != i) {
-            swap(a[i], a[min_idx]);
-        }
-    }
-
-    // 3. 输出排序后的结果
-    cout << "排序后的数组：" << endl;
-    for (int i = 0; i < N; ++i) {
-        cout << a[i] << (i == N - 1 ? "" : " ");
-    }
-    cout << endl;
-
-    return 0;
-}
-#+end_src
-
-** 优化？
-
-选择排序的优化空间相对有限，但可以考虑以下改进：
-
-1. *双向选择排序（鸡尾酒选择排序）*：每次遍历同时找出最大值和最小值，分别放到两端。这样可以减少遍历次数约一半。
-
-*伪代码*
-#+begin_src c
-// 假设我们有一个array 名字是a，尺寸大小是n
-
-left = 0
-right = n - 1
-while left < right
-    min_idx = left
-    max_idx = left
-    for i from left to right
-        if a[i] < a[min_idx]
-            min_idx = i
-        if a[i] > a[max_idx]
-            max_idx = i
-    swap(a[left], a[min_idx])
-    // 注意：如果最大值在left位置，交换后会移动到min_idx位置
-    if max_idx == left
-        max_idx = min_idx
-    swap(a[right], a[max_idx])
-    left = left + 1
-    right = right - 1
-#+end_src
-
-*代码实现：*
-#+begin_src c
-#include <bits/stdc++.h>
-
-using namespace std;
-
-int main() {
-    // 优化输入输出
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    const int N = 10;
-    int a[N];
-
-    // 1. 输入 10 个整数
-    cout << "请输入 10 个整数：" << endl;
-    for (int i = 0; i < N; ++i) {
-        cin >> a[i];
-    }
-
-    // 2. 双向选择排序
-    int left = 0, right = N - 1;
-
-    while (left < right) {
-        int min_idx = left;
-        int max_idx = left;
-
-        // 在当前范围内找最小值和最大值
-        for (int i = left; i <= right; ++i) {
-            if (a[i] < a[min_idx]) {
-                min_idx = i;
-            }
-            if (a[i] > a[max_idx]) {
-                max_idx = i;
-            }
-        }
-
-        // 将最小值交换到左边
-        swap(a[left], a[min_idx]);
-
-        // 重要：如果最大值原本在left位置，现在被交换到了min_idx位置
-        if (max_idx == left) {
-            max_idx = min_idx;
-        }
-
-        // 将最大值交换到右边
-        swap(a[right], a[max_idx]);
-
-        left++;
-        right--;
-    }
-
-    // 3. 输出结果
-    cout << "双向选择排序后的数组：" << endl;
-    for (int i = 0; i < N; ++i) {
-        cout << a[i] << (i == N - 1 ? "" : " ");
-    }
-    cout << endl;
-
-    return 0;
-}
-#+end_src
-
------
-
-** 选择排序与冒泡排序的比较
-
-| 特性 | 选择排序 | 冒泡排序 |
-|------+----------+----------|
-| 交换次数 | 较少 $O(n)$ | 较多 $O(n^2)$ |
-| 比较次数 | $O(n^2)$ | $O(n^2)$ |
-| 最好情况 | $O(n^2)$ | $O(n)$ |
-| 稳定性 | 不稳定 | 稳定 |
-| 适用场景 | 交换成本高的情况 | 基本有序的数组 |
-
-*选择排序适合交换成本高的情况（因为交换次数少），而冒泡排序适合基本有序的数组（最好情况可以是 $O(n)$）。*
+1. [[https://www.zhihu.com/en/answer/139468906][for、while、do...while 有什么区别？]] — Milo Yip 等： =for= 省略 INIT/ITER 即为 =while= ， =continue= 在 =for= 中必走第三表达式，是与 =while= 最实质的差别。对应「第一部分」。
+2. [[https://www.zhihu.com/en/answer/712450779][为什么 C/C++ 要设计三种功能相似的循环？]] — 从 Fortran =do= 、ALGOL =while/repeat= 到 C =for= 的完整演进史。对应「第一部分」。
+3. [[https://www.zhihu.com/en/answer/637528115][C++ 中为什么有些程序员喜欢在循环里用 ++i 而不是 i++？]] — 内置类型下现代编译器生成的代码完全相同，差别只在自定义运算符重载。对应「第一部分」。
+4. [[https://www.zhihu.com/market/pub/119990049/manuscript/1284126912932098048][多重循环——循环的嵌套]]（知乎盐选）— 嵌套/并列/交叉的规则、内外循环变量不能同名、初值赋在哪里最值得注意。对应「第五部分」。
+5. [[https://www.zhihu.com/en/answer/2981721724][Python 里 print 的缩进为什么会影响结果的排布？]] — 语句归属哪一层循环，决定输出形状；换行语句放错层的经典事故。对应「第五部分」。
+6. [[https://www.zhihu.com/en/article/706774114][Java 循环经典题集（矩阵/三角形/九九乘法表）]] — 一组「外层管行、内层管列」的图案打印题。对应「第五部分」。
+7. [[https://www.zhihu.com/question/379824357/answer/1088257294][算法竞赛如何训练数论这一块？]] — ACM 集训队队员： =i*i<=n= 的素数判断、6k±1 优化、埃氏筛/欧拉筛模板、Miller-Rabin。对应「例 4、例 5」。
+8. [[https://www.zhihu.com/tardis/bd/art/360766718][机试小课堂丨C++ 数论，不仅漂亮，其实也有大用处！]] — 埃氏筛与欧拉筛的复杂度对比（O(n log n) vs O(n)）。对应「例 5」。
+9. [[https://www.zhihu.com/en/answer/3012661513][为什么有些程序员从来不用 break 和 continue？]] — =break= 只退出所在层、 =continue= 只跳过本轮剩余语句；社区对这两个关键字的长期争论。对应「第三部分」。
+10. [[https://www.zhihu.com/en/answer/33398185173][为什么会输出是 42（我怎么算是 20）？]] — 陈道蓄逐行分析 =continue= 与偶数求和，演示「带 continue 必须手工模拟」。对应「第三部分」。
+11. [[https://www.zhihu.com/en/answer/2339378914][Python 里怎么用 break 跳出多层循环？]] — flag 大法等五种跳出多层循环的方案。对应「第三部分」。
+12. [[https://www.zhihu.com/en/answer/1309083973][为什么 if 语句里不能用 continue？]] — 从编译规则看 =continue= 的合法位置。对应「第三部分」。
+13. [[https://www.zhihu.com/en/answer/564877461][Java 如何理解水仙花数？]] — 程序员小灰：153 = 1³ + 5³ + 3³，四个水仙花数一次列清。对应「例 7」。
+14. [[https://www.zhihu.com/en/answer/1667342302][while(1) 到底是什么循环？]] — 单片机三大用法：防跑飞、出错停摆、配合看门狗复位。对应「第四部分」。
+15. [[https://www.zhihu.com/en/answer/379369158][代码死循环会运行多久，和 CPU 有什么关系？]] — 不遇异常、无人打断则永不停；CPU 占用 100% ≠ 功耗打满。对应「第四部分」。
+16. [[https://www.zhihu.com/en/answer/3279514426][为什么 for 循环这么耗时？]] — n=1000 时三层循环 10⁹ 次运算的量级估算，嵌套耗时直觉的来源。对应「第四部分、第七部分」。
+17. [[https://www.zhihu.com/en/answer/1527163007][C++ 中如何减少 for 循环的执行次数？]] — 徐欣：把嵌套拆成并列；优化从算法层开始。对应「第七部分」。
+18. [[https://zhuanlan.zhihu.com/p/605746068][时间复杂度与空间复杂度 O(1)、O(n)、O(logn)、O(nlogn)]] — 一只IT攻城狮：加法法则、乘法法则与全部常见量级，入门系统读物。对应「第七部分」。
+19. [[https://daily.zhihu.com/story/9788744][Python 的 range 为什么设计成左闭右开？]] — 追到 Dijkstra 1982 年手稿：四种区间写法的排除过程，off-by-one 的根源。对应「第八部分」。
+20. [[https://www.zhihu.com/en/answer/2426558809][所有递归都可以改写成循环吗？]] — 手动维护调用栈即可改写；尾递归优化等价于循环。对应「第九部分」。
+
+#+begin_quote
+循环是算法的体力，边界是算法的精度，复杂度是算法的账本。三者都兑现之后，才有资格谈「聪明」。
+#+end_quote
