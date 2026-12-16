@@ -33,10 +33,31 @@ C 的 =for= 相比 Fortran 最大的解放是： *循环变量不再限于计数
 
 三者的差别只在「什么时候判断条件」。
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/loop-three-forms.svg :exports results
+flowchart TD
+    subgraph FOR ["for (init; cond; iter)"]
+        direction TB
+        F1["init 初始化"] --> F2{"cond 成立？"}
+        F2 -->|"否"| FX["退出循环"]
+        F2 -->|"是"| F3["执行循环体"]
+        F3 --> F4["执行 iter"] --> F2
+    end
+    subgraph WHILE ["while (cond)"]
+        direction TB
+        W1{"cond 成立？"} -->|"否"| WX["退出循环"]
+        W1 -->|"是"| W2["执行循环体"] --> W1
+    end
+    subgraph DOWHILE ["do { body } while (cond)"]
+        direction TB
+        D1["执行循环体"] --> D2{"cond 成立？"}
+        D2 -->|"是"| D1
+        D2 -->|"否"| DX["退出循环"]
+    end
+#+end_src
 #+CAPTION: for、while、do-while 三种循环结构的执行流程
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_loop-three-forms.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/loop-three-forms.svg]]
 
 三种结构对比着看，结论很干净：
 
@@ -115,10 +136,18 @@ while (i < 10) {
 
 ** 语义一张图
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/break-continue.svg :exports results
+flowchart LR
+    START(["进入本轮循环"]) --> CHECK{"continue 出现在本轮的哪个位置？"}
+    CHECK -->|"continue 之前"| SKIP["continue 之后的语句全部跳过<br/>直接开始下一轮"]
+    CHECK -->|"break 的位置"| OUT["整个循环立即结束<br/>继续执行循环之后的代码"]
+    SKIP --> NEXT["下一轮：先推进，再判断"]
+    OUT --> AFTER["循环后续语句"]
+#+end_src
 #+CAPTION: break 与 continue 在循环中的行为对比
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_break-continue.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/break-continue.svg]]
 
 两条最该记住的规则：
 
@@ -201,10 +230,25 @@ int main() {
 
 外层跑 =a= 次，内层跑 =b= 次，内层体总共执行 =a × b= 次——这就是复杂度分析的乘法法则，也是嵌套循环唯一需要记住的算式。
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/nested-loop.svg :exports results
+sequenceDiagram
+    participant O as 外层循环 i
+    participant I as 内层循环 j
+    Note over O: i = 0
+    O->>I: 进入本轮
+    I-->>I: j 完整跑一遍（b 次）
+    I-->>O: 内层结束
+    Note over O: i = 1
+    O->>I: 进入本轮
+    I-->>I: j 完整跑一遍（b 次）
+    I-->>O: 内层结束
+    Note over O: ... 重复 a 轮
+    Note over O,I: 内层体总计执行 a × b 次
+#+end_src
 #+CAPTION: 嵌套循环：内层体总计执行 a × b 次
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_nested-loop.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/nested-loop.svg]]
 
 嵌套循环有几条规则：内外循环变量不能同名；内层要执行的语句必须用 ={}= 括起来；不属于内循环的语句要放在内循环体之外、外层循环体之内；「与循环有关的变量赋初值的位置」是多重循环最值得注意的地方。
 
@@ -305,19 +349,42 @@ bool isPrime(int n) {
 
 代码里写 =i*i<=n= 而不是 =i<=sqrt(n)= ：前者是整数运算，无浮点误差； =n= 大时注意 =i*i= 溢出（可用 =i<=sqrt(n)= 或 64 位中间量）。若还嫌慢，可进一步用 6k±1 优化（只枚举 =6k+1= 和 =6k+5= ，砍掉 2/3 的枚举量），极大数则用 Miller-Rabin 素性测试。
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/prime-check.svg :exports results
+flowchart TD
+    S1["输入 n"] --> Q1{"n <= 1？"}
+    Q1 -->|"是"| R1["返回 false"]
+    Q1 -->|"否"| L1["i = 2"]
+    L1 --> Q2{"i * i <= n？"}
+    Q2 -->|"否"| R2["返回 true：没有因子"]
+    Q2 -->|"是"| Q3{"n % i == 0？"}
+    Q3 -->|"是"| R3["返回 false：找到因子"]
+    Q3 -->|"否"| STEP["i = i + 1"] --> Q2
+#+end_src
 #+CAPTION: O(√n) 素数判断的执行流程
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_prime-check.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/prime-check.svg]]
 
 ** 例 5：埃氏筛——用循环标记代替反复判断
 
 要输出 1..n 的所有素数，逐个判断是 O(n√n)；埃拉托斯特尼筛法是 O(n log n)，欧拉筛是 O(n)。
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/prime-sieve.svg :exports results
+flowchart TD
+    A["初始化：全部标记为素数"] --> B["p(1) = false"]
+    B --> C["i 从 2 到 n"]
+    C --> D{"p(i) 仍是素数？"}
+    D -->|"否"| C
+    D -->|"是"| E["j 从 i*i 开始，每次加 i"]
+    E --> F["p(j) = false：标记为合数"]
+    F --> G{"j + i <= n？"} -->|"是"| F
+    G -->|"否"| C
+    C --> H["输出所有仍为素数的下标"]
+#+end_src
 #+CAPTION: 埃拉托斯特尼筛法的工作流程
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_prime-sieve.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/prime-sieve.svg]]
 
 内层循环从 =i*i= 而不是 =2*i= 起跳，因为小于 =i*i= 的合数早已被更小的素数筛掉——这是筛法最经典的优化。若嫌 O(n log n) 仍不够，欧拉筛保证每个合数只被最小素因子筛一次，可把复杂度压到 O(n)。
 
@@ -339,10 +406,18 @@ int gcd(int a, int b) {
 
 这个循环同时示范了「循环不变式」的写法： =gcd(a, b)= 在整个循环过程中保持不变，退出时 =b = 0= 于是 =gcd(a, 0) = a= 即答案。证明循环正确就两步：不变式每轮保持、退出时不变式给出结论。
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/gcd-invariant.svg :exports results
+flowchart TD
+    G1["输入 a, b"] --> G2{"b != 0？"}
+    G2 -->|"否"| G3["返回 a"]
+    G2 -->|"是"| G4["r = a % b<br/>不变式：gcd(a,b) 保持恒定"]
+    G4 --> G5["a = b; b = r<br/>b 严格变小，必然终止"]
+    G5 --> G2
+#+end_src
 #+CAPTION: 欧几里得算法与循环不变式
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_gcd-invariant.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/gcd-invariant.svg]]
 
 ** 例 7：水仙花数
 
@@ -437,10 +512,25 @@ void bubbleSortShrink(int a[], int n) {
 }
 #+end_src
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/bubble-shrink.svg :exports results
+flowchart TD
+    A["输入数组"] --> B["end = n - 1<br/>未排序区间：0 到 end"]
+    B --> C{"end > 0 ?"}
+    C -->|"否"| Z["排序完成"]
+    C -->|"是"| D["last = 0<br/>j = 0"]
+    D --> E{"j < end ?"}
+    E -->|"否"| F["end = last<br/>尾部已就位，不再比较"]
+    F --> C
+    E -->|"是"| G{"a(j) > a(j+1) ?"}
+    G -->|"是"| H["交换 a(j) 与 a(j+1)<br/>last = j 记录最后交换点"]
+    G -->|"否"| I["j = j + 1"]
+    H --> I
+    I --> E
+#+end_src
 #+CAPTION: 冒泡排序改进版：用最后交换位置收缩边界，外层从计数改为 while
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[file:../../static/images/acm/0003-loop-practice/2026-12-15_20-37-19_bubble-shrink.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/bubble-shrink.svg]]
 
 ** 例 11：选择排序——每轮只换一次
 
@@ -662,10 +752,22 @@ int lowerBound(int a[], int n, int x) {   // first index with a[i] >= x
 }
 #+end_src
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/binary-lower-bound.svg :exports results
+flowchart TD
+    A["输入有序数组 a 与目标 x"] --> B["lo = 0; hi = n<br/>区间为 lo 到 hi，左闭右开"]
+    B --> C{"lo < hi ?"}
+    C -->|"否"| Z["lo 即插入点<br/>第一个 >= x 的下标"]
+    C -->|"是"| D["mid = lo + (hi - lo) / 2"]
+    D --> E{"a(mid) < x ?"}
+    E -->|"是"| F["lo = mid + 1<br/>mid 被排除"]
+    E -->|"否"| G["hi = mid<br/>mid 可能就是答案"]
+    F --> C
+    G --> C
+#+end_src
 #+CAPTION: 左闭右开区间的二分：每轮 mid 要么被排除，要么成为新的右边界
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[file:../../static/images/acm/0003-loop-practice/2026-12-15_20-45-56_binary-lower-bound.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/binary-lower-bound.svg]]
 
 两版的差别只在 *区间约定的配套* ：右闭区间排除 mid 用 =mid - 1= 或 =mid + 1= ；左闭右开区间的右侧本来就开，只能 =lo = mid + 1= / =hi = mid= （ =hi= 绝不能再减一，否则会把可能答案挡在区间外）。把两种约定的配套写混，轻则漏解，重则死循环——这正是第八部分差一错误的重灾区。把判定里的 =a[mid] < x= 改为 =a[mid] <= x= ，就得到 =upper_bound= （第一个大于 x 的位置），标准库两个函数不过是这两行的不同填法。
 
@@ -727,10 +829,20 @@ int peakIndex(int a[], int n) {              // strictly up then strictly down
 
 复杂度分析的全部秘密： *数清每行代码被执行多少次* 。加法法则——顺序执行的代码取最大量级；乘法法则——嵌套循环取次数乘积。常见量级从低到高有 O(1)、O(log n)、O(n)、O(n log n)、O(n²)、O(2ⁿ)、O(n!)。
 
+#+begin_src mermaid :file ../../static/images/acm/0003-loop-practice/complexity-ladder.svg :exports results
+flowchart LR
+    T0["无循环、无递归<br/>O(1)"]
+    T1["单层循环 n 次<br/>O(n)"]
+    T2["循环里变量翻倍<br/>O(log n)"]
+    T3["n 次循环套 log n 内层<br/>O(n log n)"]
+    T4["两层循环 n × n<br/>O(n^2)"]
+    T5["三层循环 n × n × n<br/>O(n^3)"]
+    T0 --> T1 --> T2 --> T3 --> T4 --> T5
+#+end_src
 #+CAPTION: 常见复杂度阶梯（从 O(1) 到 O(n³)）
-#+ATTR_ORG: :width 800
 #+ATTR_HTML: :width 90%
-[[../../static/images/acm/0003-loop-practice/2026-12-15_19-29-02_complexity-ladder.png]]
+#+RESULTS:
+[[file:../../static/images/acm/0003-loop-practice/complexity-ladder.svg]]
 
 几个判断要点：
 
@@ -810,3 +922,5 @@ C++ 的 STL 迭代器区间 =[begin, end)= 遵循同一约定： =end= 指向最
 #+begin_quote
 循环是算法的体力，边界是算法的精度，复杂度是算法的账本。三者都兑现之后，才有资格谈「聪明」。
 #+end_quote
+
+
