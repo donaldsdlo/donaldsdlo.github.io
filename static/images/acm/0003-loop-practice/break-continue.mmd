@@ -1,0 +1,6 @@
+flowchart LR
+    START(["进入本轮循环"]) --> CHECK{"continue 出现在本轮的哪个位置？"}
+    CHECK -->|"continue 之前"| SKIP["continue 之后的语句全部跳过<br/>直接开始下一轮"]
+    CHECK -->|"break 的位置"| OUT["整个循环立即结束<br/>继续执行循环之后的代码"]
+    SKIP --> NEXT["下一轮：先推进，再判断"]
+    OUT --> AFTER["循环后续语句"]

@@ -1,0 +1,8 @@
+flowchart LR
+    T0["无循环、无递归<br/>O(1)"]
+    T1["单层循环 n 次<br/>O(n)"]
+    T2["循环里变量翻倍<br/>O(log n)"]
+    T3["n 次循环套 log n 内层<br/>O(n log n)"]
+    T4["两层循环 n × n<br/>O(n^2)"]
+    T5["三层循环 n × n × n<br/>O(n^3)"]
+    T0 --> T1 --> T2 --> T3 --> T4 --> T5

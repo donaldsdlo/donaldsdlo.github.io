@@ -1,0 +1,10 @@
+flowchart TD
+    A["输入有序数组 a 与目标 x"] --> B["lo = 0; hi = n<br/>区间为 lo 到 hi，左闭右开"]
+    B --> C{"lo < hi ?"}
+    C -->|"否"| Z["lo 即插入点<br/>第一个 >= x 的下标"]
+    C -->|"是"| D["mid = lo + (hi - lo) / 2"]
+    D --> E{"a(mid) < x ?"}
+    E -->|"是"| F["lo = mid + 1<br/>mid 被排除"]
+    E -->|"否"| G["hi = mid<br/>mid 可能就是答案"]
+    F --> C
+    G --> C
