@@ -1,0 +1,3 @@
+# Whitelist ox-hugo's generated HTML comment markers - they are not prose.
+[default.extend-words]
+listend = "listend"

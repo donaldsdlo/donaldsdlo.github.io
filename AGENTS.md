@@ -31,8 +31,8 @@ rm -rf public
 ### Validation Commands
 
 ```bash
-hugo config
-hugo list all
+hugo -D --destination /tmp/hugo-check   # real build; non-zero exit = broken content/render
+rm -rf /tmp/hugo-check
 ```
 
 ## Content Management
@@ -49,6 +49,7 @@ hugo list all
 
 1. Create/edit org files in `content-org/` directory
 2. Export to Markdown using Emacs ox-hugo (`C-c C-e H H`)
+   - Headless re-export, mermaid `:file`/SVG mechanics: `docs/agents/ox-hugo-export.md`
 3. Preview with `hugo server -D`
 4. Commit and push - GitHub Actions handles deployment
 
@@ -121,7 +122,7 @@ Examples:
 - Platform: GitHub Pages
 - Branch: `master`
 - CI/CD: GitHub Actions (`.github/workflows/hugo.yml`)
-- Hugo version: 0.154.5 (extended)
+- Hugo version: 0.163.3 extended (CI; local per `hugo version`)
 - Auto-deploys on push to master
 
 ## Important Notes
@@ -144,7 +145,7 @@ Examples:
 3. Restart hugo server
 
 ### Build Fails
-1. Check Hugo version (use extended version 0.154.5+)
+1. Check Hugo version (use extended version 0.163.3+, as in CI)
 2. Verify theme submodule: `git submodule update --init --recursive`
 3. Check for syntax errors in `config.toml`
 

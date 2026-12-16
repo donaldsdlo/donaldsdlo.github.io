@@ -1,0 +1,7 @@
+{
+  "MD033": false,
+  "MD051": false,
+  "MD060": false,
+  "MD013": { "code_blocks": false },
+  "//": "MD033: Hugo shortcodes carry inline HTML (figure caption spans) - generated output. MD051: ox-hugo headings carry explicit {#anchor} slugs that link checkers read as mismatched. MD060: CJK table headers make ox-hugo separator rows one char narrower than the header - display-width math, not a table error."
+}

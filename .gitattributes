@@ -1,0 +1,5 @@
+# Content sources and ox-hugo output are LF-only. Without this, a stray
+# CRLF rewrite (e.g. Python's write_text on Windows) lands in history as
+# a whole-file diff.
+*.org text eol=lf
+*.md  text eol=lf
