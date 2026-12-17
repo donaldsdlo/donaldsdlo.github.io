@@ -2,7 +2,7 @@
 title: "ACM 循环语句练习"
 author: ["Donald Lo"]
 date: 2026-03-03
-lastmod: 2026-12-16T10:46:55+08:00
+lastmod: 2026-12-16T12:26:57+08:00
 tags: ["ACM", "loop", "C++"]
 draft: false
 ---
