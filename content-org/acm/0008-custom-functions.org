@@ -1,7 +1,7 @@
 #+TITLE: 把代码收进抽屉——自定义函数
 #+HUGO_TAGS: ACM C++ 函数 自定义函数 递归 引用
 #+CATEGORIES: C++
-#+DATE: 2026-12-18
+#+DATE: 2026-12-14
 #+AUTHOR: Donald Lo
 #+HUGO_SECTION: acm
 #+HUGO_BASE_DIR: ../../

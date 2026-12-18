@@ -1,8 +1,8 @@
 ---
 title: "赛场方言——ACM 选手真正在用的 C++ 函数"
 author: ["Donald Lo"]
-date: 2026-12-17
-lastmod: 2026-12-18T10:48:39+08:00
+date: 2026-12-13
+lastmod: 2026-12-18T15:51:03+08:00
 tags: ["ACM", "C++", "STL", "函数"]
 draft: false
 ---

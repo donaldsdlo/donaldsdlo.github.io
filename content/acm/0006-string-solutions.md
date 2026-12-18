@@ -1,8 +1,8 @@
 ---
 title: "变形的章法——洛谷题单 104 题解"
 author: ["Donald Lo"]
-date: 2026-12-16
-lastmod: 2026-12-17T08:29:12+08:00
+date: 2026-12-12
+lastmod: 2026-12-18T15:50:42+08:00
 tags: ["ACM", "string", "C++", "题解"]
 draft: false
 ---

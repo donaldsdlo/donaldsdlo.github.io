@@ -4,3 +4,7 @@ ltximg/
 tmp/
 .claude/
 .deveco/
+.agents/
+.deltabox/
+.scratch/
+docs/
