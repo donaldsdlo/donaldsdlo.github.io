@@ -2,8 +2,8 @@
 title: Tools
 menu:
   main:
-    name: Tools
+    name: "Tools"
     weight: 10
     params:
-      icon: home
+      icon: tools
 ---

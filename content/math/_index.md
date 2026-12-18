@@ -2,8 +2,8 @@
 title: math
 menu:
   main:
-    name: Math
+    name: "Math"
     weight: 10
     params:
-      icon: home
+      icon: sigma
 ---
