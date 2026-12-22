@@ -132,6 +132,7 @@ Examples:
 3. Date Format: Use `YYYY-MM-DD` consistently
 4. Encoding: UTF-8 for all files
 5. Always respond in Chinese-simplified
+6. Windows Line Endings: After processing files on Windows, run `dos2unix` to remove `^M` (`\r`) characters and ensure LF-only line endings.
 
 ## Common Issues
 
@@ -211,6 +212,23 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
+
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+
+## Agent Skills
+
+Steering for agents in this repo. The single source of truth for conventions is AGENTS.md — read it before any content work (build commands, org format rules, image conventions, commit format).
+
+### Issue tracker
+
+Issues and specs live as markdown files under `.scratch/<feature-slug>/` in this repo (local markdown, no external tracker). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical triage roles map 1:1 to the default label strings (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded in each issue's `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`.
