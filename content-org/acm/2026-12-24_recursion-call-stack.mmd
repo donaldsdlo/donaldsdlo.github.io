@@ -1,0 +1,11 @@
+flowchart TD
+    main --> f3["f(3)"]
+    f3 --> f2["f(2)"]
+    f2 --> f1["f(1)"]
+    f1 --> f0["f(0)"]
+    f0 -->|"返回"| f1
+    f1 -->|"返回"| f2
+    f2 -->|"返回"| f3
+    f3 -->|"返回"| main
+    style f0 fill:#f5e1e1
+    style main fill:#e1f5e1

@@ -1,0 +1,13 @@
+flowchart LR
+    subgraph Back["后退栈"]
+        B3[C] --> B2[B] --> B1[A]
+    end
+    subgraph Forward["前进栈"]
+        F1[E] --> F2[D]
+    end
+    Curr["当前页面: B"]
+    Curr -->|"后退"| B1
+    Curr -->|"前进"| F1
+    B1 -->|"访问新页"| Curr
+    F1 -->|"访问新页"| Curr
+    style Curr fill:#fff4dd

@@ -2,7 +2,7 @@
 title: "ACM 线性表：定义、结构与代码框架"
 author: ["Donald Lo"]
 date: 2026-12-22
-lastmod: 2026-12-22T13:27:55+08:00
+lastmod: 2026-12-25T19:00:35+08:00
 tags: ["ACM", "数据结构", "线性表"]
 draft: false
 ---

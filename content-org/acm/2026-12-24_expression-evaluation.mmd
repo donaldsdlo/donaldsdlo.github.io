@@ -1,0 +1,5 @@
+flowchart LR
+    Infix["中缀: 3 + 4 * 2"] --> Postfix["后缀: 3 4 2 * +"]
+    Postfix --> Calc["栈计算"]
+    Calc --> Result["结果: 11"]
+    style Result fill:#e1f5e1

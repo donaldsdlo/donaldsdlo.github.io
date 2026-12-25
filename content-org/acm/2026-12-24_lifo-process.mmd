@@ -1,0 +1,9 @@
+flowchart TD
+    A["空栈"] -->|"push(1)"| B["栈顶: 1 / 底: 1"]
+    B -->|"push(2)"| C["栈顶: 2 / 底: 1"]
+    C -->|"push(3)"| D["栈顶: 3 / 底: 1"]
+    D -->|"pop"| E["栈顶: 2 / 底: 1"]
+    E -->|"pop"| F["栈顶: 1 / 底: 1"]
+    F -->|"pop"| G["空栈"]
+    style A fill:#e1f5e1
+    style G fill:#f5e1e1
